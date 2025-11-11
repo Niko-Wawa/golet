@@ -17,7 +17,8 @@ const nextConfig = {
         destination: '/auth/signin'
       }
     ];
-  }
+  },
+  experimental: { images: { unoptimized: true } },
 };
 
 module.exports = nextConfig;
