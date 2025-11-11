@@ -1,42 +1,60 @@
-import { createClient } from '@/utils/supabase/server';
-import { redirect, notFound } from 'next/navigation';
-import { getUser } from '@/utils/supabase/queries';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { createClient } from '@/utils/supabase/client';
 import ApplicationManagement from '@/components/ApplicationManagement';
 import ProfileNotification from '@/components/misc/ProfileNotification';
 
-interface ApplicationManagementPageProps {
-  params: {
-    listingId: string;
-  };
-}
+export default function ApplicationManagementPage() {
+  const params = useParams();
+  const router = useRouter();
+  const [listing, setListing] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const listingId = params.listingId as string;
 
-export default async function ApplicationManagementPage({ params }: ApplicationManagementPageProps) {
-  const supabase = await createClient();
-  const { listingId } = await params;
+  useEffect(() => {
+    async function loadData() {
+      const supabase = createClient();
+      
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) {
+        router.push('/auth/signin');
+        return;
+      }
 
-  // Get current user
-  const user = await getUser(supabase);
+      // Fetch the listing to verify ownership
+      const { data: listing, error } = await supabase
+        .from('listings')
+        .select('*')
+        .eq('id', listingId)
+        .single();
 
-  // If user is not found, redirect to sign in
-  if (!user) {
-    return redirect('/auth/signin');
+      if (error || !listing) {
+        router.push('/404');
+        return;
+      }
+
+      if (listing.user_id !== user.id) {
+        router.push('/dashboard');
+        return;
+      }
+
+      setListing(listing);
+      setLoading(false);
+    }
+
+    loadData();
+  }, [listingId, router]);
+
+  if (loading) {
+    return <div>Loading...</div>;
   }
 
-  // Fetch the listing to verify ownership
-  const { data: listing, error } = await supabase
-    .from('listings')
-    .select('*')
-    .eq('id', listingId)
-    .single();
-
-  // If listing doesn't exist, show 404
-  if (error || !listing) {
-    notFound();
-  }
-
-  // If user doesn't own the listing, redirect to dashboard
-  if (listing.user_id !== user.id) {
-    return redirect('/dashboard');
+  if (!listing) {
+    return null;
   }
 
   return (

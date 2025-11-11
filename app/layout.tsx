@@ -10,7 +10,6 @@ import { Navbar } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
 import { ScrollToTop } from '@/components/landing/ScrollToTop';
 import { AuthProvider } from '@/components/providers/AuthProvider';
-import { createClient } from '@/utils/supabase/server';
 import MobileChatInterface from '@/components/MobileChatInterface';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import NotificationsWrapper from '@/components/NotificationsWrapper';
@@ -58,7 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function RootLayout({ children }: PropsWithChildren) {
+export default function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en">
       <ThemeProvider>
