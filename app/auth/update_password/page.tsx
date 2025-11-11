@@ -1,19 +1,33 @@
-import { createClient } from '@/utils/supabase/server';
-import { redirect } from 'next/navigation';
-import { Navbar } from '@/components/landing/Navbar';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/utils/supabase/client';
 import { EnhancedAuthForm } from '@/components/misc/enhancedAuthForm';
 import { AuthState } from '@/utils/types';
-import { getCachedUser } from '@/utils/supabase/serverAuth';
 
-// Force dynamic rendering since this page uses cookies
-export const dynamic = 'force-dynamic';
+export default function UpdatePasswordPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
 
-export default async function UpdatePasswordPage() {
-  // Check if the user is already logged in and redirect to the account page if so
-  const user = await getCachedUser();
+  useEffect(() => {
+    async function checkAuth() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return redirect('/auth/signin');
+      if (!user) {
+        router.push('/auth/signin');
+        return;
+      }
+
+      setLoading(false);
+    }
+
+    checkAuth();
+  }, [router]);
+
+  if (loading) {
+    return <div>Loading...</div>;
   }
 
   return (

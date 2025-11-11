@@ -1,21 +1,16 @@
-import { createClient } from '@/utils/supabase/server';
+'use client';
+
+import { Suspense } from 'react';
 import ProfileNotification from '@/components/misc/ProfileNotification';
 import SearchPageWrapper from '@/components/search/SearchPageWrapper';
-import { getCachedUser } from '@/utils/supabase/serverAuth';
 
-// Force dynamic rendering for this page since it uses cookies
-export const dynamic = 'force-dynamic';
-
-export default async function SearchPage() {
-    const supabase = await createClient();
-    
-    // Use cached user to prevent repeated auth calls
-    const user = await getCachedUser();
-
+export default function SearchPage() {
     return (
         <>
             <ProfileNotification />
-            <SearchPageWrapper />
+            <Suspense fallback={<div>Loading search...</div>}>
+                <SearchPageWrapper />
+            </Suspense>
         </>
     );
 }

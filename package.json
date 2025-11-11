@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "jest",
-    "static": "next build --no-lint && next export",
+    "static": "next build --no-lint",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "prettier-fix": "prettier --write .",

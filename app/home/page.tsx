@@ -1,28 +1,10 @@
+'use client';
+
 import { Card, CardContent } from '@/components/ui/card';
-import { Navbar } from '@/components/landing/Navbar';
-import { createClient } from '@/utils/supabase/server';
 import ProfileNotification from '@/components/misc/ProfileNotification';
-import EnhancedSearchBar from '@/components/search/EnhancedSearchBar';
-import { SearchFilters } from '@/components/search/AdvancedSearchFilters';
 import HomeSearchWrapper from '@/components/HomeSearchWrapper';
 
-// Force dynamic rendering since this page uses cookies
-export const dynamic = 'force-dynamic';
-
-export default async function WelcomeCard() {
-    const supabase = await createClient();
-    
-    // Skip auth check for now to reduce requests
-    // The client-side AuthProvider will handle user state
-    const user = null;
-
-    const { data: listings } = await supabase
-        .from('listings')
-        .select('*')
-        .eq('active', true)
-        .eq('payment_status', 'paid')
-        .gt('payment_expires_at', new Date().toISOString());
-
+export default function WelcomeCard() {
     return (
         <>
             <ProfileNotification />

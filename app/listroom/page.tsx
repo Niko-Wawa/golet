@@ -1,21 +1,33 @@
+'use client';
 
-import { createClient } from '@/utils/supabase/server';
-import { redirect } from 'next/navigation';
-import { getUser } from '@/utils/supabase/queries';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/utils/supabase/client';
 import ListARoom from '@/components/ListARoom';
 import ProfileNotification from '@/components/misc/ProfileNotification';
 
-// Force dynamic rendering since this page uses cookies
-export const dynamic = 'force-dynamic';
+export default function ListRoom() {
+    const router = useRouter();
+    const [loading, setLoading] = useState(true);
 
-export default async function ListRoom() {
-    const supabase: any = await createClient();
+    useEffect(() => {
+        async function checkAuth() {
+            const supabase = createClient();
+            const { data: { user } } = await supabase.auth.getUser();
 
-    const user = await getUser(supabase);
+            if (!user) {
+                router.push('/auth/signin');
+                return;
+            }
 
-    // If user is not found, redirect to sign in
-    if (!user) {
-        return redirect('/auth/signin');
+            setLoading(false);
+        }
+
+        checkAuth();
+    }, [router]);
+
+    if (loading) {
+        return <div>Loading...</div>;
     }
 
     return (
