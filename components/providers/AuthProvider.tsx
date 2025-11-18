@@ -21,6 +21,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   
   // Create a stable Supabase client instance
   const supabase = useMemo(() => createClient(), []);
+  
+  // Mock user for testing without Supabase (set NEXT_PUBLIC_MOCK_AUTH=true in .env.local)
+  const useMockAuth = process.env.NEXT_PUBLIC_MOCK_AUTH === 'true';
 
   useEffect(() => {
     // Prevent multiple initializations
@@ -28,6 +31,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     initializedRef.current = true;
 
     let mounted = true;
+    
+    // Use mock user if enabled
+    if (useMockAuth) {
+      const mockUser = {
+        id: 'mock-user-id',
+        email: 'admin@golet.com',
+        created_at: new Date().toISOString(),
+        app_metadata: {},
+        user_metadata: {},
+        aud: 'authenticated',
+        role: 'authenticated'
+      } as User;
+      setUser(mockUser);
+      setIsLoading(false);
+      return;
+    }
 
     // Set up auth state listener first
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {

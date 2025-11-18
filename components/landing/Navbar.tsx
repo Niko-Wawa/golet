@@ -193,7 +193,14 @@ export const Navbar = () => {
                         Sign Out
                       </Button>
                     </div>
-                  ) : null}
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      onClick={handleAuth}
+                    >
+                      Sign In
+                    </Button>
+                  )}
                 </nav>
               </SheetContent>
             </Sheet>
@@ -236,7 +243,14 @@ export const Navbar = () => {
                   Sign Out
                 </Button>
               </div>
-            ) : null}
+            ) : (
+              <Button
+                onClick={handleAuth}
+                variant="ghost"
+              >
+                Sign In
+              </Button>
+            )}
             {/* <ModeToggle /> */}
           </div>
         </NavigationMenuList>
