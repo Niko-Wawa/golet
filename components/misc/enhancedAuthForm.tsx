@@ -81,7 +81,7 @@ export function EnhancedAuthForm({ state }: { state: AuthState }) {
           // Check if signup was successful or if there's an error
           if (result && result.error) {
             // Handle API-level errors (like user already exists)
-            console.log('Signup error from API:', result.error)
+            console.log('Signup error from API:', JSON.stringify(result.error))
             
             if (result.error.code === 'user_already_exists') {
               toast({

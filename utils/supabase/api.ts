@@ -86,31 +86,17 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
 
     try {
-      // Check if user already exists (only for email signup)
-      if (email) {
-        console.log('Checking if user already exists before signup...');
-        const userExists = await checkUserExists(email);
-
-        if (userExists) {
-          return {
-            user: null,
-            session: null,
-            error: { message: 'An account with this email already exists. Please sign in instead.', code: 'user_already_exists' }
-          };
-        }
-
-        console.log('User does not exist, proceeding with signup...');
-      }
-
-      // Try to sign up the user
+      // Try to sign up the user - let Supabase handle duplicate detection
       const signUpData: any = { password };
       if (email) signUpData.email = email;
       if (phone) signUpData.phone = phone;
 
+      console.log('Attempting signup for:', email || phone);
+
       const res = await supabase.auth.signUp({
         ...signUpData,
         options: {
-          emailRedirectTo: getURL('/api/auth_callback')
+          emailRedirectTo: `${getURL()}/auth/callback`
         }
       });
 
@@ -413,6 +399,7 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
 
       const profileData = {
         id: currentUser.id,
+        email: userData.email || currentUser.email,
         first_name: userData.first_name,
         last_name: userData.last_name,
         full_name: `${userData.first_name} ${userData.last_name}`,

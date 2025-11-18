@@ -1,340 +1,170 @@
 import { createClient } from './client';
-import type { Database } from '@/types_db';
 
-// Helper to upload files to a Supabase Storage bucket and return public URLs
-export async function uploadListingMedia(files: File[], bucket: string): Promise<string[]> {
-  if (!files || files.length === 0) {
-    return [];
-  }
-
-  if (!bucket || typeof bucket !== 'string') {
-    throw new Error('Invalid bucket name provided');
-  }
-
-  const supabase = createClient();
-  const urls: string[] = [];
-  
-  for (const file of files) {
-    if (!file || !(file instanceof File)) {
-      console.warn('Invalid file object provided, skipping');
-      continue;
-    }
-
-    try {
-      const filePath = `${Date.now()}-${file.name}`;
-      const { error } = await supabase.storage.from(bucket).upload(filePath, file, {
-        cacheControl: '3600',
-        upsert: false,
-      });
-      
-      if (error) {
-        console.error(`Error uploading file ${file.name}:`, error);
-        throw error;
-      }
-      
-      const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
-      if (data?.publicUrl) {
-        urls.push(data.publicUrl);
-      } else {
-        console.warn(`No public URL generated for file ${file.name}`);
-      }
-    } catch (error) {
-      console.error(`Failed to upload file ${file.name}:`, error);
-      throw error;
-    }
-  }
-  
-  return urls;
+export interface Listing {
+  id?: string;
+  user_id?: string;
+  title: string;
+  description: string;
+  address: string;
+  city: string;
+  county: string;
+  eircode?: string;
+  price: number;
+  property_type: string;
+  room_type?: string;
+  available_from?: string;
+  lease_length?: string;
+  amenities?: string[];
+  images?: string[];
+  latitude?: number;
+  longitude?: number;
+  status?: string;
 }
 
-// Create a listing with media upload
-export async function createListing(
-  listing: Database['public']['Tables']['listings']['Insert'],
-  images: File[] = [],
-  videos: File[] = []
-) {
-  if (!listing) {
-    throw new Error('Listing data is required');
-  }
-
+// Create a new listing
+export async function createListing(listing: Listing) {
   const supabase = createClient();
-  try {
-    // Upload images and videos
-    const imageUrls = images.length ? await uploadListingMedia(images, 'listing-images') : [];
-    const videoUrls = videos.length ? await uploadListingMedia(videos, 'listing-videos') : [];
-    
-    // Insert listing
-    const { data, error } = await supabase.from('listings').insert([
-      {
-        ...listing,
-        images: imageUrls,
-        videos: videoUrls,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-    ]).select().single();
-    
-    if (error) {
-      console.error('Error creating listing:', error);
-      return { data: null, error };
-    }
-    
-    return { data, error: null };
-  } catch (error) {
-    console.error('Unexpected error creating listing:', error);
-    return { data: null, error };
-  }
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const { data, error } = await supabase
+    .from('listings')
+    .insert({
+      ...listing,
+      user_id: user.id,
+      status: 'active'
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
 }
-
-export const fetchListings = async () => {
-  const supabase = createClient();
-  
-  try {
-    const { data, error } = await supabase
-      .from('listings')
-      .select('*')
-      .eq('active', true)
-      .eq('payment_status', 'paid')
-      .gt('payment_expires_at', new Date().toISOString())
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Error fetching listings:', error);
-      return { data: null, error };
-    }
-
-    // Fetch owner information for each listing
-    const listingsWithOwners = await Promise.all(
-      (data || []).map(async (listing) => {
-        if (listing.user_id) {
-          const { data: ownerData } = await supabase
-            .from('users')
-            .select('id, full_name, verified')
-            .eq('id', listing.user_id)
-            .single();
-          
-          return {
-            ...listing,
-            owner: ownerData || null
-          };
-        }
-        return listing;
-      })
-    );
-
-    return { data: listingsWithOwners || [], error: null };
-  } catch (error) {
-    console.error('Unexpected error fetching listings:', error);
-    return { data: null, error };
-  }
-};
-
-export const debugListings = async () => {
-  const supabase = createClient();
-  
-  try {
-    const { data, error } = await supabase
-      .from('listings')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Error fetching listings:', error);
-      return { success: false, listings: [], error };
-    }
-
-    return { success: true, listings: data || [], error: null };
-  } catch (error) {
-    console.error('Error in debugListings:', error);
-    return { success: false, listings: [], error };
-  }
-};
-
-// Track a view for a listing
-export const trackListingView = async (listingId: string) => {
-  if (!listingId || typeof listingId !== 'string') {
-    console.error('Invalid listing ID provided');
-    return { success: false, error: new Error('Invalid listing ID') };
-  }
-
-  try {
-    const response = await fetch(`/api/listings/${listingId}/view`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Failed to track view: ${response.status} ${errorText}`);
-    }
-
-    const result = await response.json();
-    return { success: true, views_count: result.views_count || 0 };
-  } catch (error) {
-    console.error('Error tracking view:', error);
-    return { success: false, error };
-  }
-};
-
-// Get listing stats (applicants and views)
-export const getListingStats = async (listingId: string) => {
-  if (!listingId || typeof listingId !== 'string') {
-    console.error('Invalid listing ID provided');
-    return { success: false, applicant_count: 0, views_count: 0, error: new Error('Invalid listing ID') };
-  }
-
-  const supabase = createClient();
-  
-  try {
-    const { data, error } = await supabase.rpc('get_listing_stats', {
-      listing_uuid: listingId
-    });
-
-    if (error) {
-      console.error('Error getting listing stats:', error);
-      return { success: false, applicant_count: 0, views_count: 0, error };
-    }
-
-    if (data && data.length > 0) {
-      return { 
-        success: true, 
-        applicant_count: data[0].applicant_count || 0,
-        views_count: data[0].views_count || 0,
-        last_viewed_at: data[0].last_viewed_at,
-        error: null
-      };
-    }
-
-    return { success: true, applicant_count: 0, views_count: 0, error: null };
-  } catch (error) {
-    console.error('Error in getListingStats:', error);
-    return { success: false, applicant_count: 0, views_count: 0, error };
-  }
-};
-
-// Get applicant count for a listing
-export const getListingApplicantCount = async (listingId: string) => {
-  if (!listingId || typeof listingId !== 'string') {
-    console.error('Invalid listing ID provided');
-    return 0;
-  }
-
-  const supabase = createClient();
-  
-  try {
-    const { data, error } = await supabase.rpc('get_listing_applicant_count', {
-      listing_uuid: listingId
-    });
-
-    if (error) {
-      console.error('Error getting applicant count:', error);
-      return 0;
-    }
-
-    return data || 0;
-  } catch (error) {
-    console.error('Error in getListingApplicantCount:', error);
-    return 0;
-  }
-};
 
 // Update a listing
-export const updateListing = async (
-  listingId: string,
-  listing: Database['public']['Tables']['listings']['Update'],
-  newImages: File[] = [],
-  newVideos: File[] = []
-) => {
-  if (!listingId || typeof listingId !== 'string') {
-    throw new Error('Invalid listing ID provided');
-  }
-
-  if (!listing) {
-    throw new Error('Listing data is required');
-  }
-
+export async function updateListing(id: string, updates: Partial<Listing>) {
   const supabase = createClient();
-  try {
-    // Upload new images and videos if any
-    let newImageUrls: string[] = [];
-    let newVideoUrls: string[] = [];
-    
-    if (newImages.length > 0) {
-      newImageUrls = await uploadListingMedia(newImages, 'listing-images');
-    }
-    if (newVideos.length > 0) {
-      newVideoUrls = await uploadListingMedia(newVideos, 'listing-videos');
-    }
 
-    // Get existing media URLs
-    const { data: existingListing, error: fetchError } = await supabase
-      .from('listings')
-      .select('images, videos')
-      .eq('id', listingId)
-      .single();
+  const { data, error } = await supabase
+    .from('listings')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
 
-    if (fetchError) {
-      console.error('Error fetching existing listing:', fetchError);
-      return { data: null, error: fetchError };
-    }
+  if (error) throw error;
+  return data;
+}
 
-    // Combine existing and new media
-    const existingImages = Array.isArray(existingListing?.images) ? existingListing.images : [];
-    const existingVideos = Array.isArray(existingListing?.videos) ? existingListing.videos : [];
-    const allImages = [...existingImages, ...newImageUrls];
-    const allVideos = [...existingVideos, ...newVideoUrls];
+// Delete a listing
+export async function deleteListing(id: string) {
+  const supabase = createClient();
 
-    // Update the listing
-    const { data, error } = await supabase
-      .from('listings')
-      .update({
-        ...listing,
-        images: allImages,
-        videos: allVideos,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', listingId)
-      .select()
-      .single();
+  const { error } = await supabase
+    .from('listings')
+    .delete()
+    .eq('id', id);
 
-    if (error) {
-      console.error('Error updating listing:', error);
-      return { data: null, error };
-    }
+  if (error) throw error;
+}
 
-    return { data, error: null };
-  } catch (error) {
-    console.error('Unexpected error updating listing:', error);
-    return { data: null, error };
+// Get all listings
+export async function getListings(filters?: {
+  county?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  propertyType?: string;
+}) {
+  const supabase = createClient();
+
+  let query = supabase
+    .from('listings')
+    .select('*, users(full_name, profile_picture_url)')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false });
+
+  if (filters?.county) {
+    query = query.eq('county', filters.county);
   }
-};
-
-// Get a single listing by ID
-export const getListingById = async (listingId: string) => {
-  if (!listingId || typeof listingId !== 'string') {
-    console.error('Invalid listing ID provided');
-    return { data: null, error: new Error('Invalid listing ID') };
+  if (filters?.minPrice) {
+    query = query.gte('price', filters.minPrice);
+  }
+  if (filters?.maxPrice) {
+    query = query.lte('price', filters.maxPrice);
+  }
+  if (filters?.propertyType) {
+    query = query.eq('property_type', filters.propertyType);
   }
 
+  const { data, error } = await query;
+
+  if (error) throw error;
+  return data;
+}
+
+// Get single listing
+export async function getListing(id: string) {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from('listings')
+    .select('*, users(full_name, email, phone, profile_picture_url)')
+    .eq('id', id)
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+// Get user's own listings
+export async function getMyListings() {
   const supabase = createClient();
   
-  try {
-    const { data, error } = await supabase
-      .from('listings')
-      .select('*')
-      .eq('id', listingId)
-      .single();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
 
-    if (error) {
-      console.error('Error fetching listing by ID:', error);
-      return { data: null, error };
-    }
+  const { data, error } = await supabase
+    .from('listings')
+    .select('*')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false });
 
-    return { data, error: null };
-  } catch (error) {
-    console.error('Unexpected error fetching listing by ID:', error);
-    return { data: null, error };
-  }
-}; 
+  if (error) throw error;
+  return data;
+}
+
+// Upload listing images
+export async function uploadListingImage(file: File, listingId: string) {
+  const supabase = createClient();
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const fileExt = file.name.split('.').pop();
+  const fileName = `${user.id}/${listingId}/${Date.now()}.${fileExt}`;
+
+  const { data, error } = await supabase.storage
+    .from('listings')
+    .upload(fileName, file);
+
+  if (error) throw error;
+
+  // Get public URL
+  const { data: { publicUrl } } = supabase.storage
+    .from('listings')
+    .getPublicUrl(fileName);
+
+  return publicUrl;
+}
+
+// Track listing view
+export async function trackListingView(listingId: string) {
+  const supabase = createClient();
+
+  const { error } = await supabase.rpc('increment_listing_views', {
+    listing_id: listingId
+  });
+
+  if (error) console.error('Error tracking view:', error);
+}
