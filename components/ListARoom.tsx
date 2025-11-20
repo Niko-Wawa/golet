@@ -496,7 +496,7 @@ export default function PostRoomPage() {
         lng: coords.lng,
       };
 
-      console.log('Listing data being sent to database:', listingData);
+      console.log('Listing data being sent to database:', JSON.stringify(listingData));
       console.log('Latitude:', listingData.lat);
       console.log('Longitude:', listingData.lng);
 
@@ -511,6 +511,7 @@ export default function PostRoomPage() {
         uploadedVideos
       );
       if (error) {
+        console.error('Listing creation error:', JSON.stringify(error));
         toast({
           title: 'Error',
           description:
@@ -530,6 +531,7 @@ export default function PostRoomPage() {
         setFocusedArea(null);
       }
     } catch (err) {
+      console.error('Listing creation exception:', err);
       toast({ title: 'Error', description: err instanceof Error ? err.message : String(err) || 'Failed to create listing', variant: 'destructive' });
     }
   };
@@ -1235,23 +1237,29 @@ export default function PostRoomPage() {
           </Card>
 
           {/* Submit Button */}
-          <div className="flex justify-end space-x-4">
-            <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onSaveDraft}>
-              Save as Draft
-            </Button>
-            <Button type="submit" size="lg" className="px-8" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <svg className="animate-spin h-4 w-4 mr-2 inline" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                  </svg>
-                  Publishing...
-                </>
-              ) : (
-                "Publish Listing"
-              )}
-            </Button>
+          <div className="space-y-4">
+            <div className="flex items-center justify-center gap-2 text-green-600 font-semibold">
+              <CheckCircle className="h-5 w-5" />
+              <span>Listings are FREE - No payment required!</span>
+            </div>
+            <div className="flex justify-end space-x-4">
+              <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onSaveDraft}>
+                Save as Draft
+              </Button>
+              <Button type="submit" size="lg" className="px-8" disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 mr-2 inline" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                    </svg>
+                    Publishing...
+                  </>
+                ) : (
+                  "Publish Listing - FREE"
+                )}
+              </Button>
+            </div>
           </div>
         </form>
       </div>

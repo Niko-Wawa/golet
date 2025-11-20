@@ -206,11 +206,19 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
       // For OAuth users, auth account already exists, so we just create the profile
 
       // Create user profile
+      const emailToUse = actualUserEmail || userEmail || user?.email || '';
+      
+      if (!emailToUse) {
+        throw new Error('Email is required. Please sign in again.');
+      }
+      
       const profileData = {
         ...validatedData,
-        email: actualUserEmail || userEmail || '',
+        email: emailToUse,
       }
-      console.log('Profile data being sent:', profileData)
+      console.log('Profile data being sent:', JSON.stringify(profileData))
+      console.log('Email being used:', emailToUse)
+      console.log('User object:', JSON.stringify(user))
       
       const profileResult = await api.createUserProfile(profileData, user)
       console.log('Profile creation result:', profileResult)

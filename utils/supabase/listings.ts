@@ -168,3 +168,31 @@ export async function trackListingView(listingId: string) {
 
   if (error) console.error('Error tracking view:', error);
 }
+
+
+// Fetch all listings (for search/browse)
+export async function fetchListings() {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from('listings')
+    .select('*')
+    .eq('status', 'active')
+    // Remove payment filter - make listings free for now
+    // .eq('payment_status', 'paid')
+    .order('created_at', { ascending: false });
+
+  return { data, error };
+}
+
+// Debug function to check listings
+export async function debugListings() {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from('listings')
+    .select('*')
+    .limit(10);
+
+  return { data, error };
+}

@@ -1341,7 +1341,7 @@ export default function ApplicationsPage() {
                             <div className="absolute top-3 left-3">
                               <Heart className="h-6 w-6 text-red-500 fill-current drop-shadow-lg" />
                             </div>
-                            {!listing.active && (
+                            {(listing.status !== 'active' && !listing.active) && (
                               <div className="absolute bottom-3 left-3">
                                 <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
                                   No Longer Available
@@ -1351,11 +1351,14 @@ export default function ApplicationsPage() {
                           </div>
                           <CardContent className="p-4">
                             <h4 className="font-semibold text-lg mb-2 line-clamp-1 text-gray-900">
-                              {listing.property_name}
+                              {listing.title || listing.property_name}
                             </h4>
-                            <p className="text-sm text-gray-600 flex items-center gap-2 mb-3">
+                            <p className="text-sm text-gray-600 flex items-center gap-2 mb-2">
                               <MapPin className="h-4 w-4" />
                               {listing.city}, {listing.county}
+                            </p>
+                            <p className="text-lg font-bold text-gray-900 mb-3">
+                              €{listing.price || listing.monthly_rent} <span className="text-sm font-normal text-gray-500">/ month</span>
                             </p>
                             <div className="flex items-center justify-between">
                               {/* <Badge variant="outline" className="text-xs">
