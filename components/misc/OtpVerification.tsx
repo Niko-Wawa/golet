@@ -23,7 +23,7 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
   const router = useRouter()
   const api = createApiClient(createClient())
   
-  const [otp, setOtp] = useState(["", "", "", "", "", ""])
+  const [otp, setOtp] = useState(["", "", "", "", "", "", "", ""])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [resendLoading, setResendLoading] = useState(false)
@@ -48,7 +48,7 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     setError("")
 
     // Auto-focus next input
-    if (value && index < 5) {
+    if (value && index < 7) {
       inputRefs.current[index + 1]?.focus()
     }
   }
@@ -63,7 +63,7 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault()
     const pastedData = e.clipboardData.getData("text/plain").replace(/\D/g, "")
-    if (pastedData.length === 6) {
+    if (pastedData.length === 8) {
       const newOtp = pastedData.split("")
       setOtp(newOtp)
       setError("")
@@ -72,8 +72,8 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
 
   const handleVerify = async () => {
     const otpString = otp.join("")
-    if (otpString.length !== 6) {
-      setError("Please enter the 6-digit verification code")
+    if (otpString.length !== 8) {
+      setError("Please enter the 8-digit verification code")
       return
     }
 
@@ -102,23 +102,11 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
   const handleResend = async () => {
     setResendLoading(true)
     try {
-      const response = await fetch('/api/resend-verification', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to send verification email')
-      }
+      await api.resendEmailVerification(email)
       
       toast({
         title: "Verification Email Sent!",
-        description: "A verification email has been sent. Please check your inbox and spam folder.",
+        description: "A new verification code has been sent. Please check your inbox and spam folder.",
       })
       
       setCountdown(60) // 60 second cooldown
@@ -145,7 +133,7 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
           <CardDescription className="space-y-2">
             <p>We've sent a verification email to <strong>{email}</strong></p>
             <p className="text-sm text-muted-foreground">
-              You can either click the link in the email or enter the 6-digit code below
+              You can either click the link in the email or enter the 8-digit code below
             </p>
           </CardDescription>
         </CardHeader>
@@ -181,7 +169,7 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
             {/* Verify Button */}
             <Button 
               onClick={handleVerify} 
-              disabled={loading || otp.join("").length !== 6}
+              disabled={loading || otp.join("").length !== 8}
               className="w-full"
             >
               {loading ? (

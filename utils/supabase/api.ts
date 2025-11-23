@@ -86,31 +86,17 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
 
     try {
-      // Check if user already exists (only for email signup)
-      if (email) {
-        console.log('Checking if user already exists before signup...');
-        const userExists = await checkUserExists(email);
-
-        if (userExists) {
-          return {
-            user: null,
-            session: null,
-            error: { message: 'An account with this email already exists. Please sign in instead.', code: 'user_already_exists' }
-          };
-        }
-
-        console.log('User does not exist, proceeding with signup...');
-      }
-
-      // Try to sign up the user
+      // Try to sign up the user - let Supabase handle duplicate detection
       const signUpData: any = { password };
       if (email) signUpData.email = email;
       if (phone) signUpData.phone = phone;
 
+      console.log('Attempting signup for:', email || phone);
+
       const res = await supabase.auth.signUp({
         ...signUpData,
         options: {
-          emailRedirectTo: getURL('/api/auth_callback')
+          emailRedirectTo: `${getURL()}/auth/callback`
         }
       });
 
@@ -411,8 +397,17 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
         }
       }
 
+      // Get email from user object or userData
+      const userEmail = userData.email || currentUser.email || currentUser.user_metadata?.email;
+      
+      if (!userEmail) {
+        console.error('No email found in userData or currentUser:', { userData, currentUser });
+        throw new Error('Email is required to create user profile');
+      }
+
       const profileData = {
         id: currentUser.id,
+        email: userEmail,
         first_name: userData.first_name,
         last_name: userData.last_name,
         full_name: `${userData.first_name} ${userData.last_name}`,
@@ -436,7 +431,7 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
         updated_at: new Date().toISOString(),
       };
 
-      console.log('Profile data to insert:', profileData);
+      console.log('Profile data to insert:', JSON.stringify(profileData));
 
       const { data, error } = await supabase
         .from('users')
@@ -572,11 +567,11 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
           *,
           listing:listings(
             id,
-            property_name,
+            title,
             address,
             city,
             county,
-            monthly_rent,
+            price,
             property_type,
             room_type,
             images
@@ -663,13 +658,27 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       }
       const currentUser = user;
 
-      const { data, error } = await supabase.rpc('update_application_status', {
-        application_uuid: applicationId,
-        new_status: status,
-        review_notes: notes || null
-      });
+      // Direct update instead of RPC
+      const updateData: any = { status };
+      if (notes) {
+        updateData.landlord_notes = notes;
+      }
 
-      if (error) throw error;
+      console.log('Updating application:', { applicationId, updateData, userId: currentUser.id });
+
+      const { data, error } = await supabase
+        .from('applications')
+        .update(updateData)
+        .eq('id', applicationId)
+        .select()
+        .single();
+
+      console.log('Update result:', { data, error });
+
+      if (error) {
+        console.error('Update failed:', error);
+        throw error;
+      }
 
       return { success: true, updated: data };
     } catch (error) {
@@ -683,8 +692,16 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       throw new Error('Valid application ID is required');
     }
 
-    console.log('withdrawApplication called with user:', user?.id); // Debug log
-    return updateApplicationStatus(applicationId, 'withdrawn', undefined, user);
+    console.log('withdrawApplication called with:', { applicationId, userId: user?.id });
+    
+    try {
+      const result = await updateApplicationStatus(applicationId, 'withdrawn', undefined, user);
+      console.log('withdrawApplication result:', result);
+      return result;
+    } catch (error) {
+      console.error('withdrawApplication error:', error);
+      throw error;
+    }
   };
 
   const checkUserApplication = async (listingId: string, user?: any) => {
@@ -934,7 +951,6 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
           .update({
             status: 'pending',
             notes: applicationData.message,
-            shared_documents: documentsToShare,
             applied_at: new Date().toISOString()
           })
           .eq('id', existingApplication.id)
@@ -944,6 +960,19 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
         if (updateError) {
           console.error('Error updating application:', updateError);
           throw new Error(`Failed to update application: ${updateError.message}`);
+        }
+
+        // Now update with shared documents (workaround for schema cache issue)
+        if (documentsToShare.length > 0) {
+          const { error: docsError } = await supabase
+            .from('applications')
+            .update({ documents_shared: documentsToShare })
+            .eq('id', updatedApplication.id);
+
+          if (docsError) {
+            console.warn('Could not add shared documents to application:', docsError);
+            // Don't fail the whole application, just log the warning
+          }
         }
 
         console.log('Application updated with shared documents:', updatedApplication.id);
@@ -979,7 +1008,6 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
           status: 'pending',
           position: nextPosition,
           notes: applicationData.message, // Use message as notes
-          shared_documents: documentsToShare, // Store documents directly in the application
           applied_at: new Date().toISOString()
         })
         .select()
@@ -988,6 +1016,19 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       if (applicationError) {
         console.error('Error creating application:', applicationError);
         throw new Error(`Failed to create application: ${applicationError.message}`);
+      }
+
+      // Now update with shared documents (workaround for schema cache issue)
+      if (documentsToShare.length > 0) {
+        const { error: docsError } = await supabase
+          .from('applications')
+          .update({ documents_shared: documentsToShare })
+          .eq('id', newApplication.id);
+
+        if (docsError) {
+          console.warn('Could not add shared documents to application:', docsError);
+          // Don't fail the whole application, just log the warning
+        }
       }
 
       console.log('Application created with shared documents:', newApplication.id);

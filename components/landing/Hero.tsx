@@ -3,16 +3,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from "@/components/ui/input"
 import { User } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { createApiClient } from '@/utils/supabase/api';
-import ProfileCompletionDialog from '@/components/misc/ProfileCompletionDialog';
-import { SearchFilters } from '@/components/search/AdvancedSearchFilters';
 import { parseNaturalLanguageQuery } from '@/components/search/AISearchLogic';
 
 export const Hero = ({ user }: { user: User | null }) => {
   const router = useRouter();
-  const [showProfileDialog, setShowProfileDialog] = useState(false);
   const [isCheckingProfile, setIsCheckingProfile] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -23,21 +20,12 @@ export const Hero = ({ user }: { user: User | null }) => {
     }
 
     setIsCheckingProfile(true);
-    
+
     try {
-      const supabase = createClient();
-      const api = createApiClient(supabase);
-      const { completed } = await api.checkProfileCompletion(user);
-      
-      if (completed) {
-        router.push('/listroom');
-      } else {
-        setShowProfileDialog(true);
-      }
+      // For now, just navigate to listroom since API is disabled
+      router.push('/listroom');
     } catch (error) {
       console.error('Error checking profile completion:', error);
-      // If there's an error, allow them to proceed to listroom page
-      // where they'll be redirected to profile completion if needed
       router.push('/listroom');
     } finally {
       setIsCheckingProfile(false);
@@ -48,11 +36,11 @@ export const Hero = ({ user }: { user: User | null }) => {
     if (searchQuery.trim()) {
       // Parse the natural language query into filters
       const filters = parseNaturalLanguageQuery(searchQuery);
-      
+
       // Build the search URL with query parameters
       const params = new URLSearchParams();
       params.set('q', searchQuery);
-      
+
       // Add filter parameters
       if (filters.county) params.set('county', filters.county);
       if (filters.propertyType) params.set('propertyType', filters.propertyType);
@@ -62,7 +50,7 @@ export const Hero = ({ user }: { user: User | null }) => {
       if (filters.pets) params.set('pets', 'true');
       if (filters.ensuite) params.set('ensuite', 'true');
       if (filters.verifiedOnly) params.set('verifiedOnly', 'true');
-      
+
       // Navigate to search page with parameters
       const searchUrl = `/search?${params.toString()}`;
       router.push(searchUrl);
@@ -82,7 +70,7 @@ export const Hero = ({ user }: { user: User | null }) => {
     <section
       className="
         container grid lg:grid-cols-2 place-items-center py-20 md:py-32 gap-10
-        lg:bg-[url('/hero-bg.png')] lg:bg-contain lg:bg-no-repeat lg:bg-center
+        lg:bg-[url('/Hero-bg.png')] lg:bg-contain lg:bg-no-repeat lg:bg-center
       "
     >
       <div className="flex flex-col items-center text-center space-y-6 lg:items-start lg:text-start">
@@ -105,9 +93,9 @@ export const Hero = ({ user }: { user: User | null }) => {
         <div className="flex flex-col w-full max-w-lg gap-2 md:flex-row md:items-center md:justify-start">
           {/* Search bar */}
           <div className="w-full">
-            <Input 
-              type="text" 
-              placeholder="room, address, etc." 
+            <Input
+              type="text"
+              placeholder="room, address, etc."
               className="w-full"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -150,13 +138,6 @@ export const Hero = ({ user }: { user: User | null }) => {
 
       {/* Shadow effect */}
       <div className="shadow"></div>
-      
-      {/* Profile Completion Dialog */}
-      <ProfileCompletionDialog
-        isOpen={showProfileDialog}
-        onClose={() => setShowProfileDialog(false)}
-        user={user}
-      />
     </section>
   );
 };
