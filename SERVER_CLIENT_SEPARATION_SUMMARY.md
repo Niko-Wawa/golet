@@ -1,3 +1,6 @@
+<!-- PERSONAL: Development architecture summary -->
+<!-- PURPOSE: Document server/client authentication separation -->
+
 # Server/Client Auth Separation Summary
 
 ## ✅ PROPER SEPARATION IMPLEMENTED

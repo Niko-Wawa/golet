@@ -1,9 +1,9 @@
 # WSL Android Setup Guide
 
-## What Was Fixed
+## What I Fixed
 
 ### 1. Fixed `android/gradle.properties`
-Changed JDK path from Windows format to Linux format:
+I changed JDK path from Windows format to Linux format:
 ```properties
 org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64
 ```
@@ -22,7 +22,7 @@ sdk.dir=/mnt/c/Users/nikod/AppData/Local/Android/Sdk
 ```
 
 ### 4. Set up adb alias
-Created alias to use Windows adb from WSL:
+I created alias to use Windows adb from WSL:
 ```bash
 alias adb='/mnt/c/Users/nikod/AppData/Local/Android/Sdk/platform-tools/adb.exe'
 ```

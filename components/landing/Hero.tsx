@@ -1,11 +1,47 @@
+/**
+ * HERO COMPONENT - LANDING PAGE MAIN SECTION
+ * 
+ * PURPOSE: Main hero section with search and call-to-action
+ * 
+ * SOURCES:
+ * - shadcn/ui components: https://ui.shadcn.com/
+ * - Next.js navigation: https://nextjs.org/docs/app/api-reference/functions/use-router
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I designed this as the main landing page hero with search functionality
+ * - Integrated natural language search parsing
+ * - Added authentication check for posting rooms
+ * - Created responsive design for mobile and desktop
+ * 
+ * FEATURES:
+ * - Natural language search (e.g., "2 bedroom in Dublin under 1500")
+ * - Post room button with auth check
+ * - Profile completion verification
+ * - Responsive layout
+ * 
+ * AI ASSISTANCE:
+ * - ChatGPT helped with natural language parsing logic
+ * - Got guidance on URL parameter building
+ */
+
 'use client';
+
+// EXTERNAL: shadcn/ui components
 import { Button } from '@/components/ui/button';
 import { Input } from "@/components/ui/input"
+
+// EXTERNAL: Supabase types
 import { User } from '@supabase/supabase-js';
+
+// ORGANISATIONAL: Next.js and React
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+
+// PERSONAL: My Supabase utilities
 import { createClient } from '@/utils/supabase/client';
 import { createApiClient } from '@/utils/supabase/api';
+
+// PERSONAL: My AI search logic
 import { parseNaturalLanguageQuery } from '@/components/search/AISearchLogic';
 
 export const Hero = ({ user }: { user: User | null }) => {

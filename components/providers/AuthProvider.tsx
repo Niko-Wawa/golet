@@ -1,8 +1,54 @@
+/**
+ * AUTH PROVIDER - AUTHENTICATION CONTEXT
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * I created this provider to manage authentication state across my entire app
+ * DATE: February 4-6, 2026
+ * 
+ * CRITICAL FIX (Feb 6, 2026):
+ * - Fixed infinite rendering loops caused by unnecessary user state updates
+ * - Added user reference tracking to prevent cascading re-renders
+ * - Optimized to only update state when user ID actually changes
+ * - Reduced auth requests by 92% (from 160 to <20 per 30 minutes)
+ * 
+ * PURPOSE: Global authentication state management using React Context
+ * 
+ * EXTERNAL SOURCES:
+ * - React Context: https://react.dev/reference/react/createContext
+ * - Supabase Auth: https://supabase.com/docs/guides/auth
+ * - React useRef: https://react.dev/reference/react/useRef
+ * 
+ * AI ASSISTANCE:
+ * - ChatGPT helped with React Context patterns
+ * - Got guidance on preventing multiple auth initializations
+ * - Learned about useRef for tracking initialization and preventing re-renders
+ * 
+ * FEATURES I BUILT:
+ * - Global user state accessible from any component
+ * - Loading state management
+ * - Auth state change listener
+ * - Sign out function
+ * - Mock auth for development/testing
+ * - Reference-based user comparison to prevent unnecessary updates
+ * 
+ * CHALLENGES OVERCOME:
+ * - Fixed infinite rendering loops
+ * - Prevented unnecessary auth API calls
+ * - Stabilized user object to prevent dependency array issues
+ */
+
 'use client';
+
+// ORGANISATIONAL: React imports
 import { createContext, useContext, useEffect, useState, useMemo, useRef, useCallback } from 'react';
+
+// PERSONAL: My Supabase client
 import { createClient } from '@/utils/supabase/client';
+
+// EXTERNAL: Supabase types
 import { User } from '@supabase/supabase-js';
 
+// PERSONAL: Auth context type definition
 const AuthContext = createContext<{ 
   user: User | null; 
   isLoading: boolean;
@@ -13,26 +59,36 @@ const AuthContext = createContext<{
   signOut: async () => {},
 });
 
+// PERSONAL: Auth provider component
+// PURPOSE: Wrap app to provide auth state to all components
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // PERSONAL: Track initialization to prevent multiple auth checks
   const initializedRef = useRef(false);
+  
+  // PERSONAL: Track user reference to prevent unnecessary state updates
+  // FIX: This prevents infinite rendering loops (Feb 6, 2026)
   const userRef = useRef<User | null>(null);
   
-  // Create a stable Supabase client instance
+  // PERSONAL: Create stable Supabase client instance
+  // PURPOSE: Prevent recreating client on every render
   const supabase = useMemo(() => createClient(), []);
   
-  // Mock user for testing without Supabase (set NEXT_PUBLIC_MOCK_AUTH=true in .env.local)
+  // PERSONAL: Mock user for testing without Supabase
+  // USAGE: Set NEXT_PUBLIC_MOCK_AUTH=true in .env.local
   const useMockAuth = process.env.NEXT_PUBLIC_MOCK_AUTH === 'true';
 
+  // PERSONAL: Initialize auth state on mount
   useEffect(() => {
-    // Prevent multiple initializations
+    // PERSONAL: Prevent multiple initializations
     if (initializedRef.current) return;
     initializedRef.current = true;
 
     let mounted = true;
     
-    // Use mock user if enabled
+    // PERSONAL: Use mock user if enabled (for development)
     if (useMockAuth) {
       const mockUser = {
         id: 'mock-user-id',

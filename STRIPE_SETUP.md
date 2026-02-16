@@ -1,3 +1,6 @@
+<!-- PERSONAL: Integration setup guide -->
+<!-- PURPOSE: Setup instructions for Stripe payment integration -->
+
 # Stripe Integration Setup Guide
 
 ## Environment Variables Required

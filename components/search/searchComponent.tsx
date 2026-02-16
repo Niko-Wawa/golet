@@ -1,8 +1,50 @@
+/**
+ * SEARCH COMPONENT - PROPERTY SEARCH AND BROWSE
+ * 
+ * PURPOSE: Main search interface for finding rental properties
+ * 
+ * SOURCES:
+ * - shadcn/ui components: https://ui.shadcn.com/
+ * - Mapbox integration: https://docs.mapbox.com/
+ * - Next.js dynamic imports: https://nextjs.org/docs/app/building-your-application/optimizing/lazy-loading
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I designed this comprehensive search interface with multiple views
+ * - Integrated natural language search parsing (AI-powered)
+ * - Created list and map view toggle
+ * - Added advanced filtering system
+ * - Implemented like/favorite functionality
+ * - Built responsive mobile and desktop layouts
+ * 
+ * FEATURES:
+ * - Natural language search (e.g., "2 bed in Dublin under 1500")
+ * - Advanced filters (price, location, amenities)
+ * - List and map view modes
+ * - Property cards with image carousels
+ * - Like/favorite properties
+ * - Real-time search with debouncing
+ * - Responsive design
+ * 
+ * AI ASSISTANCE:
+ * - ChatGPT helped with natural language parsing logic
+ * - Got guidance on Mapbox integration patterns
+ * - Learned about debouncing for search performance
+ * 
+ * EXTERNAL INTEGRATIONS:
+ * - Mapbox for map display
+ * - Supabase for data fetching
+ * - shadcn/ui for UI components
+ */
+
 "use client"
 
+// ORGANISATIONAL: React and Next.js
 import { useEffect, useState, useMemo, useCallback } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Image from "next/image"
+import dynamic from "next/dynamic";
+
+// EXTERNAL: shadcn/ui components
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -15,21 +57,28 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { Search, SlidersHorizontal, Heart, MapPin, List, Map, X, ChevronLeft, ChevronRight, Play, ArrowLeft, Filter, CheckCircle, Shield } from "lucide-react"
-import PropertyView from "./propertyView"
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel"
+
+// EXTERNAL: Lucide icons
+import { Search, SlidersHorizontal, Heart, MapPin, List, Map, X, ChevronLeft, ChevronRight, Play, ArrowLeft, Filter, CheckCircle, Shield } from "lucide-react"
+
+// PERSONAL: My components
+import PropertyView from "./propertyView"
+import { SearchFilters } from "./AdvancedSearchFilters"
+import AdvancedSearchFilters from "./AdvancedSearchFilters"
+import EnhancedSearchBar from "./EnhancedSearchBar"
+
+// PERSONAL: My utilities
 import { fetchListings, debugListings, trackListingView } from "@/utils/supabase/listings"
 import { getListingImages } from "@/utils/supabase/storage"
 import { createClient } from "@/utils/supabase/client"
 import { createApiClient } from "@/utils/supabase/api"
 import { buildSupabaseQuery, parseNaturalLanguageQuery } from "./AISearchLogic"
-import { SearchFilters } from "./AdvancedSearchFilters"
-import AdvancedSearchFilters from "./AdvancedSearchFilters"
-import EnhancedSearchBar from "./EnhancedSearchBar"
 import { useAuth } from "@/components/providers/AuthProvider"
 import { useDebounce } from "@/hooks/useDebounce"
-import dynamic from "next/dynamic";
 
+// EXTERNAL: Dynamic import for Mapbox (client-side only)
+// ADAPTATION: Using dynamic import to prevent SSR issues with Mapbox
 const MapboxMap = dynamic(() => import("@/components/mapbox/MapboxMap"), {
   ssr: false,
   loading: () => <div className="w-full h-full bg-gray-100 animate-pulse rounded-lg" />
@@ -468,9 +517,11 @@ export default function Component({
     // Track view when property is selected
     if (property?.id) {
       try {
+        console.log('👁️ Tracking view for listing:', property.id);
         await trackListingView(property.id);
+        console.log('✅ View tracked successfully for listing:', property.id);
       } catch (error) {
-        console.error('Error tracking view:', error);
+        console.error('❌ Error tracking view:', error);
       }
     }
 

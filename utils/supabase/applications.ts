@@ -1,5 +1,26 @@
+// PERSONAL: Application management utilities
+// PURPOSE: Handle all application-related operations for my rental platform
+// DATE: February 4-6, 2026
+//
+// FEATURES I BUILT:
+// - Create applications for listings
+// - Get user's applications with listing details
+// - Get applications for landlord's listings
+// - Update application status (accept/reject)
+// - Withdraw applications
+//
+// EXTERNAL SOURCES:
+// - Supabase JavaScript Client: https://supabase.com/docs/reference/javascript
+// - Supabase Joins: https://supabase.com/docs/reference/javascript/select#query-foreign-tables
+//
+// PERSONAL NOTES:
+// - I use RLS policies to ensure users can only see their own applications
+// - Landlords can see applications for their listings
+// - Status updates trigger notifications (handled by database trigger)
+
 import { createClient } from './client';
 
+// PERSONAL: TypeScript interface for application data
 export interface Application {
   id?: string;
   listing_id: string;
@@ -8,20 +29,24 @@ export interface Application {
   message?: string;
 }
 
-// Create application
+// PERSONAL: Create application for a listing
+// PURPOSE: Allow tenants to apply to rental properties
+// EXTERNAL: Supabase insert - https://supabase.com/docs/reference/javascript/insert
 export async function createApplication(listingId: string, message?: string) {
   const supabase = createClient();
   
+  // PERSONAL: Get authenticated user
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
+  // PERSONAL: Insert application with pending status
   const { data, error } = await supabase
     .from('applications')
     .insert({
       listing_id: listingId,
       user_id: user.id,
       message,
-      status: 'pending'
+      status: 'pending' // PERSONAL: All applications start as pending
     })
     .select()
     .single();
@@ -30,13 +55,16 @@ export async function createApplication(listingId: string, message?: string) {
   return data;
 }
 
-// Get user's applications
+// PERSONAL: Get user's applications with listing details
+// PURPOSE: Show tenants all their submitted applications
+// EXTERNAL: Supabase joins - https://supabase.com/docs/reference/javascript/select#query-foreign-tables
 export async function getMyApplications() {
   const supabase = createClient();
   
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
+  // PERSONAL: Join with listings and users tables to get full details
   const { data, error } = await supabase
     .from('applications')
     .select(`

@@ -1,6 +1,48 @@
+/**
+ * ACCOUNT CREATION FORM COMPONENT
+ * 
+ * PURPOSE: Multi-step profile creation form after email verification
+ * 
+ * SOURCES:
+ * - shadcn/ui components: https://ui.shadcn.com/
+ * - Zod validation: https://zod.dev/
+ * - date-fns: https://date-fns.org/
+ * - Didit verification: https://didit.me/docs
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I designed this as a 5-step wizard: Personal → Contact → Preferences → Verification → Complete
+ * - Created custom date picker with year selection for date of birth
+ * - Integrated Didit identity verification as optional step
+ * - Added progress bar to show completion status
+ * - Implemented comprehensive form validation with Zod schema
+ * - Made verification step optional (can skip)
+ * 
+ * AI ASSISTANCE:
+ * - ChatGPT helped me design the multi-step form pattern
+ * - Got guidance on Zod schema validation
+ * - Learned about date formatting for European format (DD/MM/YYYY)
+ * - Helped with TypeScript typing for form steps
+ * 
+ * ADAPTATIONS:
+ * - Modified standard form to multi-step wizard for better UX
+ * - Added custom calendar component with year picker
+ * - Integrated third-party Didit verification service
+ * - Created responsive design for mobile (smaller inputs on mobile)
+ * 
+ * FLOW:
+ * 1. Personal info (name, DOB, gender, bio)
+ * 2. Contact info (phone, occupation, marital status)
+ * 3. Preferences (smoker, pets)
+ * 4. Identity verification (optional Didit)
+ * 5. Completion screen with navigation options
+ */
+
 "use client"
 
+// ORGANISATIONAL: React hooks
 import { useState, useEffect } from "react"
+
+// EXTERNAL: shadcn/ui component library - https://ui.shadcn.com/
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -10,70 +52,101 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
 import { useToast } from "@/components/ui/use-toast"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+
+// ORGANISATIONAL: Next.js navigation
 import { useRouter } from "next/navigation"
+
+// PERSONAL: My Supabase API client and auth provider
 import { createApiClient } from "@/utils/supabase/api"
 import { createClient } from "@/utils/supabase/client"
 import { useAuth } from "@/components/providers/AuthProvider"
+
+// PERSONAL: My user form schema and types
 import { userFormSchema, type UserForm, genderEnum, maritalStatusEnum } from "@/schemas/user"
+
+// EXTERNAL: Icon library - https://lucide.dev/
 import { ChevronLeft, ChevronRight, User, Phone, Heart, Home, CalendarIcon, Search, Shield, Loader2, SkipForward } from "lucide-react"
+
+// EXTERNAL: Zod for validation - https://zod.dev/
 import { z } from "zod"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+
+// PERSONAL: Utility functions
 import { cn } from "@/utils/cn"
+
+// EXTERNAL: Date formatting - https://date-fns.org/
 import { format } from "date-fns"
+
+// PERSONAL: My Didit verification component
 import DiditVerification from "@/components/misc/DiditVerification"
 
+// PERSONAL: Component props interface
 interface AccountCreationFormProps {
-  userEmail?: string
-  userPassword?: string
-  onComplete: () => void
+  userEmail?: string      // User's email (from signup)
+  userPassword?: string   // User's password (stored temporarily)
+  onComplete: () => void  // Callback when profile creation is complete
 }
 
+// PERSONAL: Form step type definition
+// I created a 5-step wizard for better UX
 type FormStep = "personal" | "contact" | "preferences" | "verification" | "complete"
 
+// PERSONAL: Step configuration object
+// AI SOURCE: ChatGPT helped me design this pattern for managing wizard steps
+// PURPOSE: Define UI properties for each step (title, icon, progress percentage)
 const stepConfig = {
   personal: {
     title: "Personal Information",
     description: "Tell us a bit about yourself",
     icon: User,
-    progress: 17,
+    progress: 17,  // PERSONAL: Calculated as step 1/6 * 100
   },
   contact: {
     title: "Contact & Professional",
     description: "How can we reach you?",
     icon: Phone,
-    progress: 33,
+    progress: 33,  // Step 2/6
   },
   preferences: {
     title: "Living Preferences",
     description: "Help us match you better",
     icon: Home,
-    progress: 50,
+    progress: 50,  // Step 3/6
   },
   verification: {
     title: "Identity Verification",
     description: "Verify your identity with Didit (Optional)",
     icon: Shield,
-    progress: 67,
+    progress: 67,  // Step 4/6
   },
   complete: {
     title: "All Set!",
     description: "Your profile has been created",
     icon: Heart,
-    progress: 100,
+    progress: 100,  // Final step
   },
 }
 
 export function AccountCreationForm({ userEmail, userPassword, onComplete }: AccountCreationFormProps) {
+  // EXTERNAL: shadcn/ui toast for notifications
   const { toast } = useToast()
+  
+  // ORGANISATIONAL: Next.js router
   const router = useRouter()
+  
+  // PERSONAL: Initialize my Supabase API client
   const api = createApiClient(createClient())
   const supabase = createClient()
   
-  // Get user from AuthProvider context at the top level
+  // PERSONAL: Get authenticated user from my AuthProvider context
   const { user } = useAuth()
 
+  // PERSONAL: State management for multi-step form
   const [currentStep, setCurrentStep] = useState<FormStep>("personal")
   const [loading, setLoading] = useState(false)
+  
+  // PERSONAL: Form data state with initial empty values
+  // I structured this to match my Zod schema in @/schemas/user
   const [formData, setFormData] = useState<Partial<UserForm>>({
     first_name: "",
     last_name: "",
@@ -86,21 +159,28 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
     smoker: false,
     pets: false,
   })
+  
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [actualUserEmail, setActualUserEmail] = useState(userEmail)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
 
-  // Get user email from session if not provided
+  // PERSONAL: Effect to get user email from session if not provided as prop
+  // This handles both OAuth and email/password signup flows
   useEffect(() => {
     if (!userEmail && user?.email) {
       setActualUserEmail(user.email)
     }
   }, [userEmail, user])
 
+  // PERSONAL: Step-by-step validation function
+  // PURPOSE: Validate each step before allowing user to proceed
+  // AI SOURCE: ChatGPT helped with regex patterns for phone validation
   const validateStep = (step: FormStep): boolean => {
     const newErrors: Record<string, string> = {}
 
+    // PERSONAL: Validate personal information step
     if (step === "personal") {
+      // First name validation
       if (!formData.first_name?.trim()) {
         newErrors.first_name = "First name is required"
       } else if (formData.first_name.trim().length < 2) {
@@ -109,6 +189,7 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
         newErrors.first_name = "First name must be less than 50 characters"
       }
       
+      // Last name validation
       if (!formData.last_name?.trim()) {
         newErrors.last_name = "Last name is required"
       } else if (formData.last_name.trim().length < 2) {
@@ -117,18 +198,24 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
         newErrors.last_name = "Last name must be less than 50 characters"
       }
       
+      // Bio validation (optional field)
       if (formData.bio && formData.bio.length > 500) {
         newErrors.bio = "Bio must be less than 500 characters"
       }
     }
 
+    // PERSONAL: Validate contact information step
     if (step === "contact") {
+      // Phone validation (optional but must be valid if provided)
       if (formData.phone && formData.phone.length > 0) {
+        // AI SOURCE: ChatGPT provided this international phone regex
         const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/
         if (!phoneRegex.test(formData.phone.replace(/\s/g, ''))) {
           newErrors.phone = "Please enter a valid phone number"
         }
       }
+      
+      // Occupation validation (optional field)
       if (formData.occupation && formData.occupation.length > 100) {
         newErrors.occupation = "Occupation must be less than 100 characters"
       }
@@ -138,7 +225,8 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
     return Object.keys(newErrors).length === 0
   }
 
-  // Additional validation before submission
+  // PERSONAL: Additional validation before final submission
+  // PURPOSE: Ensure required fields are present before creating profile
   const validateFormData = (data: Partial<UserForm>): boolean => {
     if (!data.first_name?.trim()) {
       setErrors(prev => ({ ...prev, first_name: "First name is required" }))
@@ -151,6 +239,7 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
     return true
   }
 
+  // PERSONAL: Navigate to next step in wizard
   const handleNext = () => {
     if (!validateStep(currentStep)) return
 
@@ -161,6 +250,7 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
     }
   }
 
+  // PERSONAL: Navigate to previous step in wizard
   const handlePrevious = () => {
     const steps: FormStep[] = ["personal", "contact", "preferences", "verification", "complete"]
     const currentIndex = steps.indexOf(currentStep)
@@ -169,21 +259,25 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
     }
   }
 
+  // PERSONAL: Submit handler to create user profile in database
+  // SOURCE: Supabase database operations
+  // AI SOURCE: ChatGPT helped with Zod error handling pattern
   const handleSubmit = async () => {
     if (!validateStep("preferences")) return
 
     setLoading(true)
     try {
-      // Debug: Log the form data
+      // PERSONAL: Debug logging
       console.log('Form data before validation:', formData)
       
-      // Additional validation
+      // PERSONAL: Additional validation check
       if (!validateFormData(formData)) {
         setLoading(false)
         return
       }
       
-      // Clean the form data - trim strings and ensure proper values
+      // PERSONAL: Clean the form data - trim strings and ensure proper values
+      // PURPOSE: Remove whitespace and set defaults for boolean fields
       const cleanedData = {
         ...formData,
         first_name: formData.first_name?.trim() || '',
@@ -197,21 +291,24 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
       
       console.log('Cleaned form data:', cleanedData)
       
-      // Validate the complete form data
+      // EXTERNAL: Validate against Zod schema - https://zod.dev/
+      // PURPOSE: Ensure data matches expected types and constraints
       const validatedData = userFormSchema.parse(cleanedData)
       console.log('Validated data:', validatedData)
 
-      // Auth account is already created and email is confirmed at this point
+      // PERSONAL: At this point, auth account is already created and email is confirmed
+      // For email/password: signup -> OTP verification -> profile creation (here)
+      // For OAuth: Google signin -> profile creation (here)
       // No need to sign in again as we should already have a session
-      // For OAuth users, auth account already exists, so we just create the profile
 
-      // Create user profile
+      // PERSONAL: Get email from multiple possible sources
       const emailToUse = actualUserEmail || userEmail || user?.email || '';
       
       if (!emailToUse) {
         throw new Error('Email is required. Please sign in again.');
       }
       
+      // PERSONAL: Prepare profile data for database
       const profileData = {
         ...validatedData,
         email: emailToUse,
@@ -220,6 +317,7 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
       console.log('Email being used:', emailToUse)
       console.log('User object:', JSON.stringify(user))
       
+      // EXTERNAL: Call my Supabase API wrapper to create profile
       const profileResult = await api.createUserProfile(profileData, user)
       console.log('Profile creation result:', profileResult)
 
@@ -228,10 +326,14 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
         description: "Your profile has been created. Now let's verify your identity.",
       })
 
-      // Move to verification step after profile creation
+      // PERSONAL: Move to verification step after successful profile creation
+      // User can choose to verify with Didit or skip
       setCurrentStep("verification")
     } catch (error) {
       console.error('Error in handleSubmit:', error)
+      
+      // AI SOURCE: ChatGPT helped with this Zod error handling pattern
+      // PURPOSE: Extract field-specific errors from Zod validation
       if (error instanceof z.ZodError) {
         const fieldErrors: Record<string, string> = {}
         error.errors.forEach((err) => {
@@ -251,6 +353,8 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
     setLoading(false)
   }
 
+  // PERSONAL: Helper function to update form data and clear errors
+  // PURPOSE: Provide real-time feedback as user types
   const updateFormData = (field: keyof UserForm, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
     // Clear error when user starts typing
@@ -285,6 +389,30 @@ export function AccountCreationForm({ userEmail, userPassword, onComplete }: Acc
   const currentConfig = stepConfig[currentStep]
   const IconComponent = currentConfig.icon
 
+  /**
+   * UI SECTION - MULTI-STEP PROFILE CREATION FORM
+   * 
+   * EXTERNAL: Using shadcn/ui components - https://ui.shadcn.com/
+   * - Card, CardHeader, CardContent for layout
+   * - Button, Input, Label, Textarea, Select, Checkbox for form elements
+   * - Progress bar to show completion status
+   * - Popover for date picker
+   * 
+   * PERSONAL DESIGN CHOICES:
+   * - 5-step wizard with progress indicator
+   * - Responsive design (smaller on mobile with sm: breakpoints)
+   * - Custom date picker with year selection dropdown
+   * - Optional identity verification step (can skip)
+   * - Completion screen with navigation options
+   * - Icon-based visual feedback for each step
+   * 
+   * EXTERNAL: Tailwind CSS for styling - https://tailwindcss.com/
+   * EXTERNAL: Lucide icons - https://lucide.dev/
+   * EXTERNAL: date-fns for date formatting - https://date-fns.org/
+   * 
+   * ADAPTATION: I created a custom calendar component with year picker
+   * instead of using a standard date picker library
+   */
   return (
     <Card className="w-full max-h-[90vh] overflow-y-auto">
         <CardHeader className="text-center">
@@ -675,3 +803,31 @@ function CalendarComponent({ selected, onSelect, disabled }: { selected?: Date, 
     </div>
   );
 }
+
+/**
+ * REFERENCES FOR THIS FILE:
+ * 
+ * Documentation:
+ * - shadcn/ui: https://ui.shadcn.com/
+ * - Zod validation: https://zod.dev/
+ * - date-fns: https://date-fns.org/
+ * - Didit verification: https://didit.me/docs
+ * - Supabase database: https://supabase.com/docs
+ * - Lucide Icons: https://lucide.dev/
+ * - Tailwind CSS: https://tailwindcss.com/
+ * 
+ * AI Assistance:
+ * - ChatGPT: Multi-step form wizard pattern
+ * - ChatGPT: Zod schema validation and error handling
+ * - ChatGPT: International phone number regex
+ * - ChatGPT: Date formatting for European format (DD/MM/YYYY)
+ * - ChatGPT: TypeScript typing for form steps and configuration
+ * 
+ * Personal Implementation:
+ * - 5-step wizard design (personal, contact, preferences, verification, complete)
+ * - Custom calendar component with year picker
+ * - Optional Didit identity verification integration
+ * - Progress bar calculation and step navigation
+ * - Form validation with real-time error feedback
+ * - Date format conversion (DD/MM/YYYY to YYYY-MM-DD for database)
+ */

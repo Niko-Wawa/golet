@@ -231,18 +231,11 @@ export default function PropertyView({ selectedProperty, onMediaClick }: Propert
     
     setIsWithdrawing(true);
     try {
-      const response = await fetch(`/api/applications/${userApplication.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ status: 'withdrawn' }),
-      });
+      const supabase = createClient();
+      const api = createApiClient(supabase);
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to withdraw application');
-      }
+      console.log('PropertyView: Withdrawing application with user:', user.id);
+      await api.withdrawApplication(userApplication.id, user);
 
       // Update local state
       setUserApplication((prev: any) => prev ? { ...prev, status: 'withdrawn' } : null);

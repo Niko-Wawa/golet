@@ -115,6 +115,34 @@ export default function ApplicationManagement({ listing }: ApplicationManagement
 
   useEffect(() => {
     fetchApplications()
+    
+    // Set up real-time subscription for new applications
+    const supabase = createClient()
+    const channel = supabase
+      .channel(`applications:${listing.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'applications',
+          filter: `listing_id=eq.${listing.id}`
+        },
+        (payload) => {
+          console.log('🔔 Real-time application update for listing:', listing.id, payload.eventType, payload.new || payload.old)
+          // Refetch applications when any change occurs
+          fetchApplications()
+        }
+      )
+      .subscribe((status) => {
+        console.log('📡 ApplicationManagement real-time subscription status:', status)
+      })
+
+    // Cleanup subscription on unmount
+    return () => {
+      supabase.removeChannel(channel)
+      console.log('🔌 ApplicationManagement real-time subscription cleaned up')
+    }
   }, [listing.id])
 
   useEffect(() => {

@@ -1,3 +1,6 @@
+<!-- PERSONAL: Feature documentation -->
+<!-- PURPOSE: Document Didit identity verification integration -->
+
 # Didit Integration Feature
 
 This document outlines the implementation of the Didit identity verification feature for the Golet application.

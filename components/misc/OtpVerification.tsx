@@ -1,37 +1,86 @@
+/**
+ * OTP VERIFICATION COMPONENT
+ * 
+ * PURPOSE: Handle email verification using 8-digit OTP codes sent by Supabase
+ * 
+ * SOURCES:
+ * - Supabase Email OTP docs: https://supabase.com/docs/guides/auth/auth-email
+ * - shadcn/ui components: https://ui.shadcn.com/ (Card, Button, Input)
+ * - Lucide icons: https://lucide.dev/
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I designed the 8-digit OTP input UI with auto-focus between fields
+ * - Added paste functionality to handle codes copied from email
+ * - Implemented 60-second cooldown timer for resend button
+ * - Created dual verification method: OTP code OR email link
+ * 
+ * AI ASSISTANCE:
+ * - ChatGPT helped me understand Supabase OTP verification flow
+ * - Got guidance on React refs for managing multiple input fields
+ * - Learned about handling paste events for OTP inputs
+ * 
+ * ADAPTATIONS:
+ * - Changed from default 6-digit to 8-digit OTP (Supabase default)
+ * - Added responsive design for mobile (smaller input boxes on mobile)
+ * - Integrated with parent component's authentication flow
+ */
+
 "use client"
 
+// ORGANISATIONAL: React hooks from official documentation
 import { useState, useEffect, useRef } from "react"
+
+// EXTERNAL: shadcn/ui component library - https://ui.shadcn.com/
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/components/ui/use-toast"
+
+// ORGANISATIONAL: Next.js navigation
 import { useRouter } from "next/navigation"
+
+// PERSONAL: My Supabase API client wrapper
 import { createApiClient } from "@/utils/supabase/api"
 import { createClient } from "@/utils/supabase/client"
+
+// EXTERNAL: Lucide icon library - https://lucide.dev/
 import { Mail, ArrowLeft, CheckCircle } from "lucide-react"
 import Link from "next/link"
 
+// PERSONAL: Component props interface
 interface OtpVerificationProps {
-  email: string
-  onComplete: () => void
-  onBack: () => void
+  email: string           // User's email address for verification
+  onComplete: () => void  // Callback when verification succeeds
+  onBack: () => void      // Callback to return to signup form
 }
 
 export function OtpVerification({ email, onComplete, onBack }: OtpVerificationProps) {
+  // EXTERNAL: shadcn/ui toast hook for notifications
   const { toast } = useToast()
+  
+  // ORGANISATIONAL: Next.js router for navigation
   const router = useRouter()
+  
+  // PERSONAL: Initialize my Supabase API client
   const api = createApiClient(createClient())
   
+  // PERSONAL: State management for 8-digit OTP input
+  // I chose to use an array of 8 strings for individual digit management
   const [otp, setOtp] = useState(["", "", "", "", "", "", "", ""])
+  
+  // PERSONAL: Loading and error states
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [resendLoading, setResendLoading] = useState(false)
   const [countdown, setCountdown] = useState(0)
   
+  // AI SOURCE: ChatGPT helped me understand using refs for multiple inputs
+  // PURPOSE: Store references to all 8 input fields for auto-focus functionality
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
-  // Countdown timer for resend
+  // PERSONAL: Countdown timer effect for resend button cooldown
+  // PURPOSE: Prevent spam by disabling resend for 60 seconds after each send
   useEffect(() => {
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000)
@@ -39,6 +88,9 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     }
   }, [countdown])
 
+  // PERSONAL: Handle individual digit input with auto-focus
+  // AI SOURCE: ChatGPT helped with the auto-focus logic between inputs
+  // PURPOSE: Improve UX by automatically moving to next field after entering a digit
   const handleOtpChange = (index: number, value: string) => {
     if (value.length > 1) return // Only allow single digit
     
@@ -47,12 +99,14 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     setOtp(newOtp)
     setError("")
 
-    // Auto-focus next input
+    // Auto-focus next input when user enters a digit
     if (value && index < 7) {
       inputRefs.current[index + 1]?.focus()
     }
   }
 
+  // PERSONAL: Handle backspace navigation between inputs
+  // PURPOSE: Allow users to easily correct mistakes by moving back with backspace
   const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
     if (e.key === "Backspace" && !otp[index] && index > 0) {
       // Move to previous input on backspace if current is empty
@@ -60,6 +114,9 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     }
   }
 
+  // PERSONAL: Handle paste functionality for OTP codes
+  // AI SOURCE: ChatGPT suggested using clipboard API and regex for digit extraction
+  // PURPOSE: Allow users to paste the full 8-digit code from their email
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault()
     const pastedData = e.clipboardData.getData("text/plain").replace(/\D/g, "")
@@ -70,6 +127,9 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     }
   }
 
+  // PERSONAL: Verify the OTP code with Supabase
+  // SOURCE: Supabase Email OTP docs - https://supabase.com/docs/guides/auth/auth-email
+  // PURPOSE: Validate the 8-digit code and complete email verification
   const handleVerify = async () => {
     const otpString = otp.join("")
     if (otpString.length !== 8) {
@@ -81,15 +141,18 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     setError("")
 
     try {
+      // EXTERNAL: Call my Supabase API wrapper to verify OTP
       await api.verifyOtp(email, otpString)
       
+      // EXTERNAL: Show success toast notification
       toast({
         title: "Email Verified!",
         description: "Your email has been successfully verified.",
       })
 
-      // After OTP verification, call onComplete to handle next step
-      // without redirecting - let the parent component decide
+      // PERSONAL: Call parent component's onComplete callback
+      // This allows the parent (EnhancedAuthForm) to handle the next step
+      // (usually showing the profile creation form)
       onComplete()
     } catch (error) {
       console.error('OTP verification error:', error)
@@ -99,9 +162,13 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     }
   }
 
+  // PERSONAL: Resend verification email with cooldown
+  // SOURCE: Supabase Auth resend functionality
+  // PURPOSE: Allow users to request a new code if they didn't receive the first one
   const handleResend = async () => {
     setResendLoading(true)
     try {
+      // EXTERNAL: Call my Supabase API wrapper to resend verification email
       await api.resendEmailVerification(email)
       
       toast({
@@ -109,7 +176,8 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
         description: "A new verification code has been sent. Please check your inbox and spam folder.",
       })
       
-      setCountdown(60) // 60 second cooldown
+      // PERSONAL: Start 60-second cooldown to prevent spam
+      setCountdown(60)
     } catch (error) {
       console.error('Resend error:', error)
       toast({
@@ -122,6 +190,23 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
     }
   }
 
+  /**
+   * UI SECTION
+   * 
+   * EXTERNAL: Using shadcn/ui components (Card, Button, Input, Label)
+   * SOURCE: https://ui.shadcn.com/
+   * 
+   * PERSONAL DESIGN CHOICES:
+   * - Gradient background for visual appeal
+   * - Centered card layout for focus
+   * - 8 individual input boxes for OTP digits
+   * - Responsive sizing (smaller on mobile with sm: breakpoints)
+   * - Dual verification method: code input OR email link
+   * - Countdown timer on resend button to prevent spam
+   * 
+   * EXTERNAL: Tailwind CSS for styling - https://tailwindcss.com/
+   * EXTERNAL: Lucide icons for visual elements - https://lucide.dev/
+   */
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <Card className="w-full max-w-md mx-auto">
@@ -140,7 +225,7 @@ export function OtpVerification({ email, onComplete, onBack }: OtpVerificationPr
 
         <CardContent>
           <div className="space-y-6">
-            {/* OTP Input */}
+            {/* PERSONAL: 8-digit OTP input grid with auto-focus and paste support */}
             <div className="space-y-4">
               <Label htmlFor="otp">Enter verification code</Label>
               <div className="flex gap-1 sm:gap-2 justify-center px-2 max-w-full overflow-hidden" onPaste={handlePaste}>

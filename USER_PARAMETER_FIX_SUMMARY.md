@@ -1,3 +1,6 @@
+<!-- PERSONAL: Development fix summary -->
+<!-- PURPOSE: Document user parameter fixes -->
+
 # 🔧 USER PARAMETER FIX SUMMARY
 
 ## **ISSUE IDENTIFIED**

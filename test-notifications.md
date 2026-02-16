@@ -1,3 +1,6 @@
+<!-- PERSONAL: Testing documentation -->
+<!-- PURPOSE: Test guide for notification system -->
+
 # Notification System Test Guide
 
 ## Prerequisites
