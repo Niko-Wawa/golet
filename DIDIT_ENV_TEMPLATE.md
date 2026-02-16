@@ -1,3 +1,6 @@
+<!-- PERSONAL: Configuration template -->
+<!-- PURPOSE: Environment variable setup guide for Didit integration -->
+
 # Didit Integration Environment Variables
 
 **REQUIRED** - Copy these variables to your `.env.local` file and fill in your actual values:

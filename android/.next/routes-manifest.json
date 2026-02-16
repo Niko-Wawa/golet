@@ -1,0 +1,78 @@
+{
+  "version": 3,
+  "pages404": true,
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:file((?!\\.well-known(?:/.*)?)(?:[^/]+/)*[^/]+\\.\\w+)/",
+      "destination": "/:file",
+      "internal": true,
+      "missing": [
+        {
+          "type": "header",
+          "key": "x-nextjs-data"
+        }
+      ],
+      "statusCode": 308,
+      "regex": "^(?:/((?!\\.well-known(?:/.*)?)(?:[^/]+/)*[^/]+\\.\\w+))/$"
+    },
+    {
+      "source": "/:notfile((?!\\.well-known(?:/.*)?)(?:[^/]+/)*[^/\\.]+)",
+      "destination": "/:notfile/",
+      "internal": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?!\\.well-known(?:/.*)?)(?:[^/]+/)*[^/\\.]+))$"
+    }
+  ],
+  "headers": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [],
+  "staticRoutes": [
+    {
+      "page": "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico",
+      "regex": "^/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon\\.ico(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon\\.ico(?:/)?$"
+    },
+    {
+      "page": "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png",
+      "regex": "^/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon\\.png(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon\\.png(?:/)?$"
+    },
+    {
+      "page": "/src/main/assets/public/landing/icon.ico",
+      "regex": "^/src/main/assets/public/landing/icon\\.ico(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/src/main/assets/public/landing/icon\\.ico(?:/)?$"
+    },
+    {
+      "page": "/src/main/assets/public/landing/icon.png",
+      "regex": "^/src/main/assets/public/landing/icon\\.png(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/src/main/assets/public/landing/icon\\.png(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "RSC",
+    "varyHeader": "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch",
+    "prefetchHeader": "Next-Router-Prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSuffix": ".prefetch.rsc",
+    "prefetchSegmentHeader": "Next-Router-Segment-Prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments"
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}

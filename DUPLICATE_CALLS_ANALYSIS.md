@@ -1,3 +1,6 @@
+<!-- PERSONAL: Development analysis notes -->
+<!-- PURPOSE: Track performance issues and optimization needs -->
+
 # 🚨 DUPLICATE CALLS & INFINITE LOOPS ANALYSIS
 
 ## **CRITICAL ISSUES IDENTIFIED**

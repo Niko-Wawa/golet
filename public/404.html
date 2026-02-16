@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redirecting...</title>
+    <script>
+        // PERSONAL: Custom 404 handler for SPA routing in Capacitor
+        // PURPOSE: Redirect all 404s to index.html and let client-side router handle the route
+        // REASON: Next.js static export with dynamic routes needs this for proper navigation
+        
+        // Get the current path
+        const path = window.location.pathname;
+        const search = window.location.search;
+        const hash = window.location.hash;
+        
+        // Redirect to index.html with the path as a parameter
+        // The client-side router will pick this up and navigate to the correct route
+        window.location.href = '/index.html' + search + hash;
+    </script>
+</head>
+<body>
+    <p>Redirecting...</p>
+</body>
+</html>

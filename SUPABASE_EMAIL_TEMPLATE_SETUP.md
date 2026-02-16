@@ -1,3 +1,6 @@
+<!-- PERSONAL: Configuration guide -->
+<!-- PURPOSE: Setup instructions for email templates -->
+
 # Supabase Email Template Setup for OTP Verification
 
 ## Overview

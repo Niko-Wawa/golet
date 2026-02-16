@@ -231,18 +231,11 @@ export default function PropertyView({ selectedProperty, onMediaClick }: Propert
     
     setIsWithdrawing(true);
     try {
-      const response = await fetch(`/api/applications/${userApplication.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ status: 'withdrawn' }),
-      });
+      const supabase = createClient();
+      const api = createApiClient(supabase);
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to withdraw application');
-      }
+      console.log('PropertyView: Withdrawing application with user:', user.id);
+      await api.withdrawApplication(userApplication.id, user);
 
       // Update local state
       setUserApplication((prev: any) => prev ? { ...prev, status: 'withdrawn' } : null);
@@ -378,7 +371,7 @@ export default function PropertyView({ selectedProperty, onMediaClick }: Propert
                       {media.type === "image" ? (
                         <Image
                           src={media.url || "/placeholder.svg"}
-                          alt={selectedProperty.property_name}
+                          alt={selectedProperty.title || selectedProperty.property_name}
                           fill
                           className="object-cover transition-transform group-hover:scale-105"
                         />
@@ -434,7 +427,7 @@ export default function PropertyView({ selectedProperty, onMediaClick }: Propert
               </div>
 
               <div className="flex items-center gap-3">
-                <h1 className="text-xl font-bold text-gray-900">{selectedProperty.property_name}</h1>
+                <h1 className="text-xl font-bold text-gray-900">{selectedProperty.title || selectedProperty.property_name}</h1>
               </div>
 
               <div className="space-y-1">
@@ -470,7 +463,7 @@ export default function PropertyView({ selectedProperty, onMediaClick }: Propert
           <div className="bg-gray-50 rounded-xl p-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <div className="text-3xl font-bold text-gray-900">€{selectedProperty.monthly_rent}</div>
+                <div className="text-3xl font-bold text-gray-900">€{selectedProperty.price || selectedProperty.monthly_rent}</div>
                 <div className="text-sm text-gray-500">per {selectedProperty.rent_frequency || "month"}</div>
               </div>
               <div className="text-right">
@@ -721,7 +714,7 @@ export default function PropertyView({ selectedProperty, onMediaClick }: Propert
           onSubmit={handleApplyWithDocuments}
           listingId={selectedProperty.id}
           landlordId={selectedProperty.user_id}
-          propertyName={selectedProperty.property_name}
+          propertyName={selectedProperty.title || selectedProperty.property_name}
           loading={isApplying}
         />
 
@@ -731,7 +724,7 @@ export default function PropertyView({ selectedProperty, onMediaClick }: Propert
           onClose={() => setShowWithdrawDialog(false)}
           onConfirm={handleWithdraw}
           isWithdrawing={isWithdrawing}
-          propertyName={selectedProperty.property_name}
+          propertyName={selectedProperty.title || selectedProperty.property_name}
         />
       </div>
     </div>
