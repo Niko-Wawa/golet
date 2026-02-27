@@ -252,7 +252,7 @@ export default function NotificationsPanel({ isOpen, onClose }: NotificationsPan
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center sm:justify-end p-2 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-2 sm:p-4">
       <Card className="w-full max-w-md max-h-[90vh] sm:max-h-[80vh] flex flex-col mx-2 sm:mx-0">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 px-4 sm:px-6">
           <div className="flex items-center gap-2 min-w-0">

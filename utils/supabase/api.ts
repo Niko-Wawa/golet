@@ -616,27 +616,77 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
 
       console.log('Applying to property:', { listingId, userId: currentUser.id, notes });
 
-      // Use the server API endpoint instead of calling the database function directly
-      const response = await fetch('/api/applications', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          listingId,
-          notes
-        }),
-      });
+      // Check if application already exists
+      const { data: existing } = await supabase
+        .from('applications')
+        .select('id')
+        .eq('listing_id', listingId)
+        .eq('user_id', currentUser.id)
+        .single();
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to create application');
+      if (existing) {
+        throw new Error('You have already applied to this listing');
       }
 
-      const result = await response.json();
-      console.log('API result:', result);
+      // Get listing owner
+      const { data: listing, error: listingError } = await supabase
+        .from('listings')
+        .select('user_id')
+        .eq('id', listingId)
+        .single();
 
-      return { success: true, applicationId: result.applicationId };
+      if (listingError || !listing) {
+        throw new Error('Listing not found');
+      }
+
+      // Get current max position for this listing
+      const { data: maxPos } = await supabase
+        .from('applications')
+        .select('position')
+        .eq('listing_id', listingId)
+        .order('position', { ascending: false })
+        .limit(1)
+        .single();
+
+      const position = (maxPos?.position || 0) + 1;
+
+      // Create application - this will trigger the notification
+      const { data: application, error: appError } = await supabase
+        .from('applications')
+        .insert({
+          listing_id: listingId,
+          user_id: currentUser.id,
+          position,
+          notes: notes,
+          shared_documents: []
+        })
+        .select()
+        .single();
+
+      if (appError) {
+        console.error('Error creating application:', appError);
+        throw new Error(appError.message);
+      }
+
+      // Create chat room
+      const { data: chatRoom, error: chatError } = await supabase
+        .from('chat_rooms')
+        .insert({
+          application_id: application.id,
+          owner_id: listing.user_id,
+          applicant_id: currentUser.id
+        })
+        .select()
+        .single();
+
+      if (chatError) {
+        console.error('Error creating chat room:', chatError);
+        throw new Error(chatError.message);
+      }
+
+      console.log('Application created:', application.id, 'Chat room:', chatRoom.id);
+
+      return { success: true, applicationId: application.id, chatRoomId: chatRoom.id };
     } catch (error) {
       console.error('Error applying to property:', error);
       throw error;

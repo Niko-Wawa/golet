@@ -45,7 +45,6 @@ import PostHogPageViewWrapper from '@/components/misc/PostHogPageViewWrapper';
 import { Navbar } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
 import { ScrollToTop } from '@/components/landing/ScrollToTop';
-import MobileChatInterface from '@/components/MobileChatInterface';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import NotificationsWrapper from '@/components/NotificationsWrapper';
 
@@ -135,7 +134,6 @@ export default function RootLayout({ children }: PropsWithChildren) {
               <ScrollToTop />
               
               {/* PERSONAL: Mobile chat interface */}
-              <MobileChatInterface />
               
               {/* PERSONAL: Notifications system */}
               <NotificationsWrapper />

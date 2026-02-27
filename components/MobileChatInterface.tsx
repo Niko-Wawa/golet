@@ -25,6 +25,7 @@ import {
 import { useAuth } from '@/components/providers/AuthProvider'
 import { useToast } from '@/components/ui/use-toast'
 import { format } from 'date-fns'
+import { getChatRoomByApplication, getMessages, sendMessage as sendMsg, markMessagesAsRead } from '@/utils/supabase/chat-utils'
 import { cn } from '@/utils/cn'
 
 interface ChatTab {
@@ -162,7 +163,11 @@ export default function MobileChatInterface({ onUnreadCountChange }: MobileChatI
 
   // Fetch user's active applications and chat rooms
   const fetchActiveApplications = useCallback(async (): Promise<ChatTab[]> => {
-    if (!currentUser) return []
+    console.log('CHAT_DEBUG: fetchActiveApplications called, currentUser:', currentUser)
+    if (!currentUser) {
+      console.log('CHAT_DEBUG: No currentUser, returning empty')
+      return []
+    }
 
     try {
       const [{ data: applicantApps, error: applicantError }, { data: ownedListings, error: listingsError }] = await Promise.all([
@@ -197,15 +202,18 @@ export default function MobileChatInterface({ onUnreadCountChange }: MobileChatI
       }
 
       const allApps = [...(applicantApps || []), ...ownerApps]
-      if (allApps.length === 0) return []
+      console.log('CHAT_DEBUG: All applications found:', allApps.length, allApps)
+      if (allApps.length === 0) {
+        console.log('CHAT_DEBUG: No applications found')
+        return []
+      }
 
       // Get chat rooms for all applications
       const chatRoomPromises = allApps.map(async (app) => {
         try {
-          const response = await fetch(`/api/chat/rooms/${app.id}`)
-          const data = await response.json()
-          if (data.error) return null
-          return { applicationId: app.id, chatRoom: data.chatRoom }
+          const chatRoom = await getChatRoomByApplication(app.id)
+          if (!chatRoom) return null
+          return { applicationId: app.id, chatRoom }
         } catch (error) {
           console.error('Error fetching chat room for app:', app.id, error)
           return null
@@ -213,7 +221,9 @@ export default function MobileChatInterface({ onUnreadCountChange }: MobileChatI
       })
 
       const chatRoomResults = await Promise.all(chatRoomPromises)
+      console.log('CHAT_DEBUG: Chat room results:', chatRoomResults)
       const validChatRooms = chatRoomResults.filter(result => result !== null)
+      console.log('CHAT_DEBUG: Valid chat rooms:', validChatRooms.length)
 
       // Create tabs with unread counts
       const newTabsPromises = validChatRooms.map(async ({ applicationId, chatRoom }) => {
@@ -275,12 +285,11 @@ export default function MobileChatInterface({ onUnreadCountChange }: MobileChatI
     loadedRoomsRef.current.add(roomId)
 
     try {
-      const response = await fetch(`/api/chat/messages/${roomId}`)
-      const data = await response.json()
-      if (data.messages && data.messages.length > 0) {
+      const messages = await getMessages(roomId)
+      if (messages && messages.length > 0) {
         setMessages(prev => ({
           ...prev,
-          [roomId]: data.messages
+          [roomId]: messages
         }))
       }
     } catch (error) {
@@ -374,16 +383,9 @@ export default function MobileChatInterface({ onUnreadCountChange }: MobileChatI
 
     setSending(true)
     try {
-      const response = await fetch(`/api/chat/messages/${chatRoom.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: messageContent })
-      })
-
-      const data = await response.json()
-
-      if (data.error) {
-        throw new Error(data.error)
+      const message = await sendMsg(chatRoom.id, user.id, messageContent)
+      if (!message) {
+        throw new Error('Failed to send message')
       }
 
       setNewMessages(prev => ({
@@ -420,8 +422,8 @@ export default function MobileChatInterface({ onUnreadCountChange }: MobileChatI
 
     // Mark as read and clear unread count
     try {
-      await fetch(`/api/chat/mark-read/${chatRoom.id}`, { method: 'POST' })
-      await fetch(`/api/notifications/delete-chat/${chatRoom.id}`, { method: 'DELETE' })
+      await markMessagesAsRead(chatRoom.id, user.id)
+      // Notifications deleted by markMessagesAsRead
       
       setChatTabs(prev => prev.map(tab =>
         tab.applicationId === applicationId
@@ -492,7 +494,7 @@ export default function MobileChatInterface({ onUnreadCountChange }: MobileChatI
       const applicationGroups = new Map<string, GroupedConversation>()
 
       chatTabs
-        .filter(tab => tab.role === 'applicant' && tab.applicationStatus === 'accepted')
+        .filter(tab => tab.role === 'applicant')
         .forEach(tab => {
           const groupId = tab.applicationId
           if (!applicationGroups.has(groupId)) {

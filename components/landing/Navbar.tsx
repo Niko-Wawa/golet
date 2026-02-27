@@ -118,6 +118,20 @@ export const Navbar = () => {
   useEffect(() => {
     setIsOpen(false);
   }, [pathname]);
+
+
+  // Close mobile menu when notifications are opened
+  useEffect(() => {
+    const handleOpenNotifications = () => {
+      setIsOpen(false);
+    };
+
+    window.addEventListener("openNotifications", handleOpenNotifications);
+
+    return () => {
+      window.removeEventListener("openNotifications", handleOpenNotifications);
+    };
+  }, []);
   const handleAuth = async () => {
     if (user) {
       return router.push('/dashboard');
