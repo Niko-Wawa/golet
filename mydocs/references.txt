@@ -1,0 +1,61 @@
+# GoLet FYP - References and Sources
+
+## Official Documentation
+
+### Capacitor & Mobile Development
+- Capacitor Documentation - https://capacitorjs.com/docs - Core setup and configuration
+- Capacitor Android Guide - https://capacitorjs.com/docs/android - Android-specific setup
+- Next.js Static Exports - https://nextjs.org/docs/app/building-your-application/deploying/static-exports - Required for Capacitor compatibility
+
+### Supabase (Backend & Database)
+- Supabase JavaScript Client - https://supabase.com/docs/reference/javascript/introduction - Direct client usage (replacing API routes)
+- Supabase Auth - https://supabase.com/docs/guides/auth - Email/password and OAuth setup
+- Supabase Email OTP - https://supabase.com/docs/guides/auth/auth-email - OTP verification flow
+- Row Level Security (RLS) - https://supabase.com/docs/guides/auth/row-level-security - Database security policies
+- Supabase Storage - https://supabase.com/docs/guides/storage - File uploads for documents
+- Google OAuth with Supabase - https://supabase.com/docs/guides/auth/social-login/auth-google - Social login setup
+
+### WSL & Android Development
+- WSL Android Development - https://learn.microsoft.com/en-us/windows/android/wsl - Microsoft's official guide
+- Gradle Documentation - https://docs.gradle.org/ - Build configuration
+- Android SDK Command-line Tools - https://developer.android.com/tools - SDK setup
+
+### Next.js & React
+- Next.js App Router - https://nextjs.org/docs/app - App directory structure
+- React Hooks - https://react.dev/reference/react - useState, useEffect, etc.
+
+### UI Libraries
+- shadcn/ui - https://ui.shadcn.com/ - UI component library
+- Tailwind CSS - https://tailwindcss.com/docs - Styling framework
+- Lucide Icons - https://lucide.dev/ - Icon library
+
+### Third-Party Services
+- Mapbox - https://docs.mapbox.com/ - Maps and geocoding
+- Stripe - https://stripe.com/docs - Payment processing
+- Didit - https://didit.me/docs - Identity verification
+
+## AI Assistance
+- ChatGPT (OpenAI) - Used for:
+  - Understanding Supabase authentication flows
+  - Debugging WSL Android build issues
+  - Code structure and best practices
+  - Error handling patterns
+  - TypeScript type definitions
+
+## Community Resources
+- Stack Overflow - General programming questions and debugging
+- Reddit r/androiddev - WSL Android development discussions
+- Reddit r/Supabase - Supabase-specific questions
+- Reddit r/nextjs - Next.js and React questions
+
+## Code Attribution Notes
+- All Supabase client setup follows official documentation patterns
+- Authentication flow adapted from Supabase Auth examples
+- UI components based on shadcn/ui templates with custom modifications
+- WSL Android configuration based on Microsoft's official guide
+- Database schema designed by me with RLS policies from Supabase docs
+
+## Percentage Breakdown (Estimated)
+- Own Work: 50% (custom business logic, UI design, database schema, integration)
+- External Documentation: 30% (Supabase, Capacitor, Next.js patterns)
+- AI-Assisted: 200% (debugging, understanding concepts, code structure)

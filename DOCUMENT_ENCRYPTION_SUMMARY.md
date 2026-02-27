@@ -1,3 +1,6 @@
+<!-- PERSONAL: Feature documentation -->
+<!-- PURPOSE: Document encryption implementation for file uploads -->
+
 # Document Upload with Client-Side Encryption
 
 ## 🔒 Security Implementation

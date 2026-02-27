@@ -1,162 +1,120 @@
-import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
-import { getApiUser } from '@/utils/supabase/serverApiAuth';
+import { NextResponse } from 'next/server';
 
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
-
-    const { listingId, notes } = await request.json();
-
-    // Get the current user with caching
-    const { user, error: userError } = await getApiUser();
-
-    if (userError || !user) {
+    
+    // Get authenticated user
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    
+    if (authError || !user) {
       return NextResponse.json(
-        { error: 'User not authenticated' },
+        { error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
-    // Apply to property using the database function
-    const { data, error } = await supabase.rpc('add_application_to_queue', {
-      listing_uuid: listingId,
-      user_uuid: user.id,
-      application_notes: notes || null
-    });
+    const body = await request.json();
+    const { listingId, notes } = body;
 
-    if (error) {
-      if (error.code === '23505') { // Unique constraint violation
-        return NextResponse.json(
-          { error: 'You have already applied to this property' },
-          { status: 400 }
-        );
-      }
+    if (!listingId) {
       return NextResponse.json(
-        { error: error.message },
+        { error: 'Listing ID is required' },
+        { status: 400 }
+      );
+    }
+
+    // Check if application already exists
+    const { data: existing } = await supabase
+      .from('applications')
+      .select('id')
+      .eq('listing_id', listingId)
+      .eq('user_id', user.id)
+      .single();
+
+    if (existing) {
+      return NextResponse.json(
+        { error: 'You have already applied to this listing' },
+        { status: 400 }
+      );
+    }
+
+    // Get listing owner
+    const { data: listing, error: listingError } = await supabase
+      .from('listings')
+      .select('user_id')
+      .eq('id', listingId)
+      .single();
+
+    if (listingError || !listing) {
+      return NextResponse.json(
+        { error: 'Listing not found' },
+        { status: 404 }
+      );
+    }
+
+    // Get current max position for this listing
+    const { data: maxPos } = await supabase
+      .from('applications')
+      .select('position')
+      .eq('listing_id', listingId)
+      .order('position', { ascending: false })
+      .limit(1)
+      .single();
+
+    const position = (maxPos?.position || 0) + 1;
+
+    // Create application - this will trigger the notification
+    const { data: application, error: appError } = await supabase
+      .from('applications')
+      .insert({
+        listing_id: listingId,
+        user_id: user.id,
+        position,
+        notes: notes,
+        shared_documents: []
+      })
+      .select()
+      .single();
+
+    if (appError) {
+      console.error('Error creating application:', appError);
+      return NextResponse.json(
+        { error: appError.message },
+        { status: 500 }
+      );
+    }
+
+    // Create chat room
+    const { data: chatRoom, error: chatError } = await supabase
+      .from('chat_rooms')
+      .insert({
+        application_id: application.id,
+        owner_id: listing.user_id,
+        applicant_id: user.id
+      })
+      .select()
+      .single();
+
+    if (chatError) {
+      console.error('Error creating chat room:', chatError);
+      return NextResponse.json(
+        { error: chatError.message },
         { status: 500 }
       );
     }
 
     return NextResponse.json({
       success: true,
-      applicationId: data
+      applicationId: application.id,
+      chatRoomId: chatRoom.id
     });
-
-  } catch (error) {
-    console.error('Application error:', error);
+  } catch (error: any) {
+    console.error('Error creating application:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: error.message || 'Failed to create application' },
       { status: 500 }
     );
   }
 }
-
-export async function GET(request: Request) {
-  try {
-    const supabase = await createClient();
-    const { searchParams } = new URL(request.url);
-    const listingId = searchParams.get('listingId');
-
-    // Get the current user with caching
-    const { user, error: userError } = await getApiUser();
-
-    if (userError || !user) {
-      return NextResponse.json(
-        { error: 'User not authenticated' },
-        { status: 401 }
-      );
-    }
-
-    if (listingId) {
-      // Get applications for a specific listing (owner only)
-      const { data: listing, error: listingError } = await supabase
-        .from('listings')
-        .select('user_id')
-        .eq('id', listingId)
-        .single();
-
-      if (listingError) {
-        return NextResponse.json(
-          { error: 'Listing not found' },
-          { status: 404 }
-        );
-      }
-
-      if (listing.user_id !== user.id) {
-        return NextResponse.json(
-          { error: 'Unauthorized: You can only view applications for your own listings' },
-          { status: 403 }
-        );
-      }
-
-      const { data, error } = await supabase
-        .from('applications')
-        .select(`
-          *,
-          user:users(
-            id,
-            first_name,
-            last_name,
-            email,
-            phone,
-            bio,
-            occupation
-          )
-        `)
-        .eq('listing_id', listingId)
-        .order('position', { ascending: true });
-
-      if (error) {
-        return NextResponse.json(
-          { error: error.message },
-          { status: 500 }
-        );
-      }
-
-      return NextResponse.json({
-        success: true,
-        applications: data
-      });
-    } else {
-      // Get user's own applications
-      const { data, error } = await supabase
-        .from('applications')
-        .select(`
-          *,
-          listing:listings(
-            id,
-            property_name,
-            address,
-            city,
-            county,
-            monthly_rent,
-            property_type,
-            room_type,
-            images
-          )
-        `)
-        .eq('user_id', user.id)
-        .order('applied_at', { ascending: false });
-
-      if (error) {
-        return NextResponse.json(
-          { error: error.message },
-          { status: 500 }
-        );
-      }
-
-      return NextResponse.json({
-        success: true,
-        applications: data
-      });
-    }
-
-  } catch (error) {
-    console.error('Get applications error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
-      { status: 500 }
-    );
-  }
-} 

@@ -1,39 +1,83 @@
 "use client"
 
 import { useState, useEffect, useRef, useMemo } from "react"
-import { Button } from "@/components/ui/button"
+import { createClient } from "@/utils/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { useAuth } from "@/components/providers/AuthProvider"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
+import { useToast } from "@/hooks/use-toast"
 import { 
-  Send, 
   ArrowLeft, 
+  Send, 
   MessageSquare, 
-  User, 
-  Building2,
-  Loader2,
-  AlertCircle
+  Loader2, 
+  AlertCircle 
 } from "lucide-react"
-import { useToast } from "@/components/ui/use-toast"
-import { createClient } from "@/utils/supabase/client"
-import { format } from "date-fns"
+import { 
+  getChatRoomByApplication,
+  getMessages,
+  sendMessage as sendMessageUtil,
+  subscribeToMessages
+} from "@/utils/supabase/chat-utils"
 
-interface Message {
+type Message = {
   id: string
   content: string
   sender_id: string
-  message_type: 'text' | 'system'
   created_at: string
-  read_at: string | null
   sender?: {
     id: string
     full_name?: string
     avatar_url?: string
   }
+}
+
+function MessageBubble({ message }: { message: Message }) {
+  const supabase = useMemo(() => createClient(), [])
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setCurrentUserId(data.user?.id || null)
+    })
+  }, [supabase])
+
+  const isOwnMessage = message.sender_id === currentUserId
+  const senderName = message.sender?.full_name || 'Unknown'
+  const initials = senderName.split(' ').map(n => n[0]).join('').toUpperCase()
+
+  return (
+    <div className={`flex gap-3 ${isOwnMessage ? 'flex-row-reverse' : ''}`}>
+      <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0">
+        {message.sender?.avatar_url ? (
+          <img 
+            src={message.sender.avatar_url} 
+            alt={senderName}
+            className="w-full h-full rounded-full object-cover"
+          />
+        ) : (
+          <span className="text-xs font-medium">{initials}</span>
+        )}
+      </div>
+      <div className={`flex flex-col ${isOwnMessage ? 'items-end' : 'items-start'} max-w-[70%]`}>
+        <div className={`rounded-lg px-4 py-2 ${
+          isOwnMessage 
+            ? 'bg-blue-600 text-white' 
+            : 'bg-gray-100 text-gray-900'
+        }`}>
+          <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+        </div>
+        <span className="text-xs text-gray-500 mt-1">
+          {new Date(message.created_at).toLocaleTimeString([], { 
+            hour: '2-digit', 
+            minute: '2-digit' 
+          })}
+        </span>
+      </div>
+    </div>
+  )
 }
 
 interface ChatRoomProps {
@@ -50,14 +94,19 @@ export default function ChatRoom({ applicationId, listingName, applicantName, on
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   
-  // Memoize the Supabase client to prevent recreation on every render
   const supabase = useMemo(() => createClient(), [])
-  
-  // Keep a reference to the realtime channel so we can clean it up
   const realtimeChannelRef = useRef<any>(null)
   const { toast } = useToast()
+
+  // Get current user
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setCurrentUserId(data.user?.id || null)
+    })
+  }, [supabase])
 
   // Scroll to bottom when new messages arrive
   const scrollToBottom = () => {
@@ -71,6 +120,12 @@ export default function ChatRoom({ applicationId, listingName, applicantName, on
   // Initialize chat room and load messages
   useEffect(() => {
     initializeChat()
+    
+    return () => {
+      if (realtimeChannelRef.current) {
+        supabase.removeChannel(realtimeChannelRef.current)
+      }
+    }
   }, [applicationId])
 
   const initializeChat = async () => {
@@ -79,16 +134,34 @@ export default function ChatRoom({ applicationId, listingName, applicantName, on
       setError(null)
 
       // Get or create chat room
-      const response = await fetch(`/api/chat/rooms/${applicationId}`)
-      if (!response.ok) {
+      const { chatRoom, error: roomError } = await getChatRoomByApplication(applicationId)
+      
+      if (roomError || !chatRoom) {
         throw new Error('Failed to initialize chat room')
       }
 
-      const { chatRoom } = await response.json()
       setChatRoomId(chatRoom.id)
 
-      // Load messages once during init
-      await loadMessages(chatRoom.id)
+      // Load messages
+      const { messages: loadedMessages, error: messagesError } = await getMessages(chatRoom.id)
+      
+      if (messagesError) {
+        throw messagesError
+      }
+
+      setMessages(loadedMessages)
+
+      // Set up realtime subscription
+      const channel = subscribeToMessages(chatRoom.id, (newMsg) => {
+        setMessages(prev => {
+          const exists = prev.some(m => m.id === newMsg.id)
+          if (exists) return prev
+          return [...prev, newMsg]
+        })
+        scrollToBottom()
+      })
+
+      realtimeChannelRef.current = channel
 
     } catch (error) {
       console.error('Error initializing chat:', error)
@@ -103,114 +176,23 @@ export default function ChatRoom({ applicationId, listingName, applicantName, on
     }
   }
 
-  const loadMessages = async (roomId: string) => {
-    try {
-      const response = await fetch(`/api/chat/messages/${roomId}`)
-      if (!response.ok) {
-        throw new Error('Failed to load messages')
-      }
-
-      const { messages } = await response.json()
-      setMessages(messages || [])
-    } catch (error) {
-      console.error('Error loading messages:', error)
-      throw error
-    }
-  }
-
-  // Set up Supabase Realtime subscription for this chat room
-  const setupRealtimeSubscription = (roomId: string) => {
-    // Clean up any existing channel first to avoid duplicate subscriptions
-    if (realtimeChannelRef.current) {
-      try {
-        supabase.removeChannel(realtimeChannelRef.current)
-      } catch (e) {
-        console.warn('Failed to remove previous realtime channel, continuing...', e)
-      }
-      realtimeChannelRef.current = null
-    }
-
-    // Subscribe to new message inserts for this room
-    const channel = supabase
-      .channel(`messages-room:${roomId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `chat_room_id=eq.${roomId}`
-        },
-        async (payload) => {
-          const newMessage = payload.new as any
-          // Append immediately to avoid missing updates if enrichment fails
-          setMessages(prev => {
-            const alreadyExists = prev.some(m => m.id === newMessage.id)
-            if (alreadyExists) return prev
-            return [...prev, { ...newMessage } as Message]
-          })
-          scrollToBottom()
-
-          // Best-effort enrichment of sender details
-          try {
-            const { data: sender } = await supabase
-              .from('users')
-              .select('id, full_name, avatar_url')
-              .eq('id', newMessage.sender_id)
-              .single()
-
-            if (sender) {
-              setMessages(prev => prev.map(m => m.id === newMessage.id ? { ...m, sender: { id: sender.id, full_name: sender.full_name ?? undefined, avatar_url: sender.avatar_url ?? undefined } } : m))
-            }
-          } catch (e) {
-            // Non-fatal: keep the message without sender details
-          }
-        }
-      )
-      .subscribe()
-
-    realtimeChannelRef.current = channel
-
-    // Return cleanup function
-    return () => {
-      try {
-        if (realtimeChannelRef.current) {
-          supabase.removeChannel(realtimeChannelRef.current)
-          realtimeChannelRef.current = null
-        }
-      } catch (e) {
-        console.warn('Failed to clean up realtime channel', e)
-      }
-    }
-  }
-
-  // Manage subscription lifecycle when chatRoomId becomes available
-  useEffect(() => {
-    if (!chatRoomId) return
-    const cleanup = setupRealtimeSubscription(chatRoomId)
-    return cleanup
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatRoomId])
-
-  const sendMessage = async () => {
-    if (!newMessage.trim() || !chatRoomId || sending) return
+  const handleSendMessage = async () => {
+    if (!newMessage.trim() || !chatRoomId || !currentUserId || sending) return
 
     try {
       setSending(true)
-      const response = await fetch(`/api/chat/messages/${chatRoomId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ content: newMessage.trim() }),
-      })
+      
+      const { message, error } = await sendMessageUtil(
+        chatRoomId,
+        currentUserId,
+        newMessage.trim()
+      )
 
-      if (!response.ok) {
+      if (error || !message) {
         throw new Error('Failed to send message')
       }
 
-      const { message } = await response.json()
-      setMessages(prev => [...prev, message])
+      // Message will be added via realtime subscription
       setNewMessage("")
 
     } catch (error) {
@@ -228,7 +210,7 @@ export default function ChatRoom({ applicationId, listingName, applicantName, on
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      sendMessage()
+      handleSendMessage()
     }
   }
 
@@ -330,7 +312,7 @@ export default function ChatRoom({ applicationId, listingName, applicantName, on
             className="flex-1"
           />
           <Button 
-            onClick={sendMessage} 
+            onClick={handleSendMessage} 
             disabled={!newMessage.trim() || sending}
             size="sm"
           >
@@ -345,68 +327,3 @@ export default function ChatRoom({ applicationId, listingName, applicantName, on
     </Card>
   )
 }
-
-// Message Bubble Component
-function MessageBubble({ message }: { message: Message }) {
-  // Memoize the Supabase client to prevent recreation on every render
-  const supabase = useMemo(() => createClient(), [])
-  const [currentUser, setCurrentUser] = useState<string | null>(null)
-  const [senderProfile, setSenderProfile] = useState<any>(null)
-
-  // Use AuthProvider context instead of direct auth call
-  const { user } = useAuth()
-  
-  useEffect(() => {
-    setCurrentUser(user?.id || null)
-  }, [user])
-
-  useEffect(() => {
-    const getSenderProfile = async () => {
-      const { data: profile } = await supabase
-        .from('users')
-        .select('full_name, avatar_url')
-        .eq('id', message.sender_id)
-        .single()
-      setSenderProfile(profile)
-    }
-    getSenderProfile()
-  }, [message.sender_id, supabase])
-
-  const isOwnMessage = currentUser === message.sender_id
-  const senderName = senderProfile?.full_name || message.sender?.full_name || `User ${message.sender_id.slice(0, 8)}`
-  const avatarUrl = senderProfile?.avatar_url || message.sender?.avatar_url || '/defaultAvatar.png'
-
-  return (
-    <div className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'} w-full`}>
-      <div className={`flex gap-2 w-full max-w-[400px] ${isOwnMessage ? 'flex-row-reverse' : 'flex-row'}`}>
-        <Avatar className="h-8 w-8 flex-shrink-0">
-          <AvatarImage 
-            src={avatarUrl} 
-            alt={senderName}
-          />
-          <AvatarFallback className="bg-gray-100 text-gray-600 text-xs">
-            {senderName.charAt(0)}
-          </AvatarFallback>
-        </Avatar>
-        
-        <div className={`flex flex-col ${isOwnMessage ? 'items-end' : 'items-start'}`}>
-          <div className={`rounded-lg px-3 py-2 w-full max-w-[320px] break-words whitespace-pre-wrap ${
-            isOwnMessage 
-              ? 'bg-blue-600 text-white' 
-              : 'bg-gray-100 text-gray-900'
-          }`}>
-            <p className="text-sm">{message.content}</p>
-          </div>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs text-gray-500">
-              {format(new Date(message.created_at), 'HH:mm')}
-            </span>
-            {message.read_at && (
-              <span className="text-xs text-blue-600">✓ Read</span>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-} 

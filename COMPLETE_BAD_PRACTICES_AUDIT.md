@@ -1,3 +1,6 @@
+<!-- PERSONAL: Development audit notes -->
+<!-- PURPOSE: Track code quality issues and fixes -->
+
 # 🚨 COMPLETE BAD PRACTICES AUDIT - ALL ISSUES FOUND
 
 ## **CRITICAL ISSUES CAUSING 228 AUTH REQUESTS/20MIN**

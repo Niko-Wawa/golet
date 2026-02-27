@@ -1,6 +1,39 @@
+/**
+ * NAVBAR COMPONENT - GLOBAL NAVIGATION
+ * 
+ * PURPOSE: Main navigation bar for the entire application
+ * 
+ * SOURCES:
+ * - shadcn/ui components: https://ui.shadcn.com/
+ * - Lucide icons: https://lucide.dev/
+ * - Radix UI icons: https://www.radix-ui.com/icons
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I designed this responsive navbar with mobile menu
+ * - Integrated authentication state and user menu
+ * - Added notification bells for messages and applications
+ * - Created dark/light mode toggle
+ * - Implemented search functionality in navbar
+ * 
+ * FEATURES:
+ * - Responsive mobile menu (Sheet component)
+ * - User authentication state display
+ * - Notification system integration
+ * - Dark mode toggle
+ * - Navigation to key sections
+ * - Sign in/Sign out functionality
+ * 
+ * EXTERNAL COMPONENTS:
+ * - NavigationMenu, Sheet from shadcn/ui
+ * - Icons from Lucide and Radix UI
+ */
+
 'use client';
 
+// ORGANISATIONAL: React hooks
 import { useState, useEffect } from 'react';
+
+// EXTERNAL: shadcn/ui navigation components
 import {
   NavigationMenu,
   NavigationMenuItem,
@@ -13,22 +46,29 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/components/ui/sheet';
-
 import { Button, buttonVariants } from '@/components/ui/button';
-import { HouseIcon, Menu } from 'lucide-react';
-import { ModeToggle } from './mode-toggle';
-import { LogoIcon } from './Icons';
-import { createApiClient } from '@/utils/supabase/api';
-import { createClient } from '@/utils/supabase/client';
-import { useRouter } from 'next/navigation';
-import { useToast } from '@/components/ui/use-toast';
-import { usePathname } from 'next/navigation';
 import { Input } from '@/components/ui/input';
-import { useAuth } from '@/components/providers/AuthProvider';
-import NotificationBell from '@/components/NotificationBell';
-import ChatNotificationBell from '@/components/ChatNotificationBell';
+import { useToast } from '@/components/ui/use-toast';
+
+// EXTERNAL: Icon libraries
+import { HouseIcon, Menu } from 'lucide-react';
 import { DashboardIcon } from '@radix-ui/react-icons';
 
+// PERSONAL: My custom components
+import { ModeToggle } from './mode-toggle';
+import { LogoIcon } from './Icons';
+import NotificationBell from '@/components/NotificationBell';
+import ChatNotificationBell from '@/components/ChatNotificationBell';
+
+// PERSONAL: My utilities and providers
+import { createApiClient } from '@/utils/supabase/api';
+import { createClient } from '@/utils/supabase/client';
+import { useAuth } from '@/components/providers/AuthProvider';
+
+// ORGANISATIONAL: Next.js navigation
+import { useRouter, usePathname } from 'next/navigation';
+
+// PERSONAL: Navigation routes configuration
 interface RouteProps {
   href: string;
   label: string;
@@ -78,6 +118,20 @@ export const Navbar = () => {
   useEffect(() => {
     setIsOpen(false);
   }, [pathname]);
+
+
+  // Close mobile menu when notifications are opened
+  useEffect(() => {
+    const handleOpenNotifications = () => {
+      setIsOpen(false);
+    };
+
+    window.addEventListener("openNotifications", handleOpenNotifications);
+
+    return () => {
+      window.removeEventListener("openNotifications", handleOpenNotifications);
+    };
+  }, []);
   const handleAuth = async () => {
     if (user) {
       return router.push('/dashboard');

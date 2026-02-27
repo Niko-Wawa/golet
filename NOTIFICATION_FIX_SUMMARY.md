@@ -1,3 +1,6 @@
+<!-- PERSONAL: Development fix summary -->
+<!-- PURPOSE: Document notification component bug fix -->
+
 # Notification Bell Fix Summary
 
 ## 🚨 **CRITICAL ISSUE FIXED**

@@ -1,3 +1,26 @@
+/**
+ * HELPER UTILITIES
+ * 
+ * PURPOSE: Common utility functions used across the application
+ * 
+ * SOURCES:
+ * - Next.js environment variables: https://nextjs.org/docs/app/building-your-application/configuring/environment-variables
+ * - Vercel deployment: https://vercel.com/docs/concepts/projects/environment-variables
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I adapted these utilities for my project needs
+ * - Added URL building for different environments
+ * - Created helper functions for API calls and date handling
+ * 
+ * FUNCTIONS:
+ * - getURL: Build full URL for different environments (local, Vercel, production)
+ * - postData: Helper for POST requests
+ * - toDateTime: Convert Unix timestamp to Date
+ * - calculateTrialEndUnixTimestamp: Calculate trial period end date
+ */
+
+// PERSONAL: Get full URL for current environment
+// ADAPTATION: Works with localhost, Vercel, and custom domains
 export const getURL = (path: string = '') => {
   // Check if NEXT_PUBLIC_SITE_URL is set and non-empty. Set this to your site URL in production env.
   let url =

@@ -1,5 +1,33 @@
+/**
+ * LIST A ROOM COMPONENT
+ * 
+ * PERSONAL: I developed this comprehensive property listing creation form for my GoLet rental platform
+ * PURPOSE: Allow landlords to create detailed property listings with images, amenities, and pricing
+ * 
+ * PERSONAL FEATURES I IMPLEMENTED:
+ * - Multi-step form with validation using React Hook Form and Zod
+ * - Image upload functionality with preview and management
+ * - Dynamic amenities and facilities selection
+ * - Irish county and location-specific fields
+ * - BER rating integration for energy efficiency
+ * - Flexible pricing options (per week/month) and lease durations
+ * - Integration with Supabase for data persistence and file storage
+ * 
+ * BUILD FIX:
+ * - PERSONAL: I added missing CheckCircle import that was causing compilation failure
+ * - ISSUE: CheckCircle icon was used in JSX but not imported from lucide-react
+ * - SOLUTION: Added CheckCircle to the lucide-react import statement
+ * 
+ * SOURCES:
+ * - React Hook Form: https://react-hook-form.com/
+ * - Zod Validation: https://zod.dev/
+ * - shadcn/ui components: https://ui.shadcn.com/
+ * - Supabase Storage: https://supabase.com/docs/guides/storage
+ */
+
 "use client"
 
+// ORGANISATIONAL: Standard React and form handling imports
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -10,10 +38,16 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { MapPin, Euro, Home, Upload, X, CalendarIcon, Clock, Plus, Trash2, AlertCircle } from "lucide-react"
+
+// PERSONAL: Icon imports - I added CheckCircle to fix build error
+import { MapPin, Euro, Home, Upload, X, CalendarIcon, Clock, Plus, Trash2, AlertCircle, CheckCircle } from "lucide-react"
+
+// ORGANISATIONAL: React hooks and form libraries
 import { useState, useMemo, useCallback, useEffect } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+
+// PERSONAL: My custom schemas and validation logic for property listings
 import {
   createListingSchema, CreateListing,
   PROPERTY_TYPE_ENUM_VALUES,
@@ -24,6 +58,8 @@ import {
   RENT_FREQUENCY_ENUM_VALUES,
   NEARBY_FACILITY_ENUM_VALUES,
 } from "@/schemas/listing"
+
+// PERSONAL: My custom utilities and providers
 import { createListing } from '@/utils/supabase/listings';
 import { useToast } from '@/components/ui/use-toast';
 import { createClient } from '@/utils/supabase/client';
@@ -496,7 +532,7 @@ export default function PostRoomPage() {
         lng: coords.lng,
       };
 
-      console.log('Listing data being sent to database:', listingData);
+      console.log('Listing data being sent to database:', JSON.stringify(listingData));
       console.log('Latitude:', listingData.lat);
       console.log('Longitude:', listingData.lng);
 
@@ -505,12 +541,18 @@ export default function PostRoomPage() {
         listingData.size = size;
       }
 
+      console.log('📸 About to create listing with images:', uploadedImages);
+      console.log('Number of image files:', uploadedImages.length);
+      console.log('Image file details:', uploadedImages.map(f => ({ name: f.name, size: f.size, type: f.type })));
+
       const { data: listing, error } = await createListing(
         listingData,
         uploadedImages,
         uploadedVideos
       );
       if (error) {
+        console.error('Listing creation error:', error);
+        console.error('Error details:', JSON.stringify(error, null, 2));
         toast({
           title: 'Error',
           description:
@@ -530,6 +572,13 @@ export default function PostRoomPage() {
         setFocusedArea(null);
       }
     } catch (err) {
+      console.error('Listing creation exception:', err);
+      console.error('Exception type:', typeof err);
+      console.error('Exception details:', JSON.stringify(err, Object.getOwnPropertyNames(err)));
+      if (err instanceof Error) {
+        console.error('Error message:', err.message);
+        console.error('Error stack:', err.stack);
+      }
       toast({ title: 'Error', description: err instanceof Error ? err.message : String(err) || 'Failed to create listing', variant: 'destructive' });
     }
   };
@@ -1235,26 +1284,43 @@ export default function PostRoomPage() {
           </Card>
 
           {/* Submit Button */}
-          <div className="flex justify-end space-x-4">
-            <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onSaveDraft}>
-              Save as Draft
-            </Button>
-            <Button type="submit" size="lg" className="px-8" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <svg className="animate-spin h-4 w-4 mr-2 inline" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                  </svg>
-                  Publishing...
-                </>
-              ) : (
-                "Publish Listing"
-              )}
-            </Button>
+          <div className="space-y-4">
+            <div className="flex items-center justify-center gap-2 text-green-600 font-semibold">
+              <CheckCircle className="h-5 w-5" />
+              <span>Listings are FREE - No payment required!</span>
+            </div>
+            <div className="flex justify-end space-x-4">
+              <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onSaveDraft}>
+                Save as Draft
+              </Button>
+              <Button type="submit" size="lg" className="px-8" disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 mr-2 inline" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                    </svg>
+                    Publishing...
+                  </>
+                ) : (
+                  "Publish Listing - FREE"
+                )}
+              </Button>
+            </div>
           </div>
         </form>
       </div>
     </div>
   )
 }
+
+/**
+ * REFERENCES:
+ * - React Hook Form Documentation: https://react-hook-form.com/
+ * - Zod Schema Validation: https://zod.dev/
+ * - shadcn/ui Component Library: https://ui.shadcn.com/
+ * - Supabase Storage Guide: https://supabase.com/docs/guides/storage
+ * - Lucide React Icons: https://lucide.dev/
+ * - Next.js File Upload Patterns: https://nextjs.org/docs/app/building-your-application/routing/route-handlers
+ * - Irish Counties Data: Custom implementation for Irish rental market
+ */

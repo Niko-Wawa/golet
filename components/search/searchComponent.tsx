@@ -1,8 +1,50 @@
+/**
+ * SEARCH COMPONENT - PROPERTY SEARCH AND BROWSE
+ * 
+ * PURPOSE: Main search interface for finding rental properties
+ * 
+ * SOURCES:
+ * - shadcn/ui components: https://ui.shadcn.com/
+ * - Mapbox integration: https://docs.mapbox.com/
+ * - Next.js dynamic imports: https://nextjs.org/docs/app/building-your-application/optimizing/lazy-loading
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I designed this comprehensive search interface with multiple views
+ * - Integrated natural language search parsing (AI-powered)
+ * - Created list and map view toggle
+ * - Added advanced filtering system
+ * - Implemented like/favorite functionality
+ * - Built responsive mobile and desktop layouts
+ * 
+ * FEATURES:
+ * - Natural language search (e.g., "2 bed in Dublin under 1500")
+ * - Advanced filters (price, location, amenities)
+ * - List and map view modes
+ * - Property cards with image carousels
+ * - Like/favorite properties
+ * - Real-time search with debouncing
+ * - Responsive design
+ * 
+ * AI ASSISTANCE:
+ * - ChatGPT helped with natural language parsing logic
+ * - Got guidance on Mapbox integration patterns
+ * - Learned about debouncing for search performance
+ * 
+ * EXTERNAL INTEGRATIONS:
+ * - Mapbox for map display
+ * - Supabase for data fetching
+ * - shadcn/ui for UI components
+ */
+
 "use client"
 
+// ORGANISATIONAL: React and Next.js
 import { useEffect, useState, useMemo, useCallback } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Image from "next/image"
+import dynamic from "next/dynamic";
+
+// EXTERNAL: shadcn/ui components
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -15,21 +57,28 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { Search, SlidersHorizontal, Heart, MapPin, List, Map, X, ChevronLeft, ChevronRight, Play, ArrowLeft, Filter, CheckCircle, Shield } from "lucide-react"
-import PropertyView from "./propertyView"
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel"
+
+// EXTERNAL: Lucide icons
+import { Search, SlidersHorizontal, Heart, MapPin, List, Map, X, ChevronLeft, ChevronRight, Play, ArrowLeft, Filter, CheckCircle, Shield } from "lucide-react"
+
+// PERSONAL: My components
+import PropertyView from "./propertyView"
+import { SearchFilters } from "./AdvancedSearchFilters"
+import AdvancedSearchFilters from "./AdvancedSearchFilters"
+import EnhancedSearchBar from "./EnhancedSearchBar"
+
+// PERSONAL: My utilities
 import { fetchListings, debugListings, trackListingView } from "@/utils/supabase/listings"
 import { getListingImages } from "@/utils/supabase/storage"
 import { createClient } from "@/utils/supabase/client"
 import { createApiClient } from "@/utils/supabase/api"
 import { buildSupabaseQuery, parseNaturalLanguageQuery } from "./AISearchLogic"
-import { SearchFilters } from "./AdvancedSearchFilters"
-import AdvancedSearchFilters from "./AdvancedSearchFilters"
-import EnhancedSearchBar from "./EnhancedSearchBar"
 import { useAuth } from "@/components/providers/AuthProvider"
 import { useDebounce } from "@/hooks/useDebounce"
-import dynamic from "next/dynamic";
 
+// EXTERNAL: Dynamic import for Mapbox (client-side only)
+// ADAPTATION: Using dynamic import to prevent SSR issues with Mapbox
 const MapboxMap = dynamic(() => import("@/components/mapbox/MapboxMap"), {
   ssr: false,
   loading: () => <div className="w-full h-full bg-gray-100 animate-pulse rounded-lg" />
@@ -184,63 +233,36 @@ export default function Component({
       setLoading(true)
 
       try {
-        // Try the API route first (bypasses RLS)
-        const response = await fetch('/api/listings')
-        const result = await response.json()
+        // Fetch listings directly from Supabase
+        console.log('Fetching listings...')
+        const { data, error } = await fetchListings()
+        console.log('Fetch result:', JSON.stringify({ data, error, count: data?.length }))
+        if (data && data.length > 0) {
+          console.log('First listing:', JSON.stringify(data[0]))
+        }
 
-        if (result.data && result.data.length > 0) {
-          setListings(result.data)
+        if (!error && data) {
+          setListings(data)
 
           // Handle URL parameters for property selection and view mode
           const propertyId = searchParams.get('id')
           const viewModeParam = searchParams.get('view')
 
           if (propertyId) {
-            const property = result.data.find((listing: any) => listing.id === propertyId)
+            const property = data.find((listing: any) => listing.id === propertyId)
             if (property) {
               setSelectedProperty(property)
               if (viewModeParam === 'detailed') {
                 setViewMode('map')
               }
             } else {
-              setSelectedProperty(result.data[0] || null)
-            }
-          } else {
-            setSelectedProperty(result.data[0] || null)
-          }
-        } else {
-          console.log('No listings found via API route, trying client-side...')
-
-          // Fallback to client-side fetch
-          const debugResult = await debugListings()
-          console.log('Debug result:', debugResult)
-
-          const { data, error } = await fetchListings()
-          console.log('Client-side fetch result:', { data, error })
-
-          if (!error && data) {
-            setListings(data)
-
-            // Handle URL parameters for property selection and view mode
-            const propertyId = searchParams.get('id')
-            const viewModeParam = searchParams.get('view')
-
-            if (propertyId) {
-              const property = data.find((listing: any) => listing.id === propertyId)
-              if (property) {
-                setSelectedProperty(property)
-                if (viewModeParam === 'detailed') {
-                  setViewMode('map')
-                }
-              } else {
-                setSelectedProperty(data[0] || null)
-              }
-            } else {
               setSelectedProperty(data[0] || null)
             }
           } else {
-            console.error('Error fetching listings:', error)
+            setSelectedProperty(data[0] || null)
           }
+        } else {
+          console.error('Error fetching listings:', error)
         }
       } catch (error) {
         console.error('Error in fetchData:', error)
@@ -339,13 +361,13 @@ export default function Component({
       // Price filters
       if (filtersToApply.minPrice > 0) {
         filtered = filtered.filter(listing =>
-          listing.monthly_rent >= filtersToApply.minPrice
+          (listing.price || listing.monthly_rent) >= filtersToApply.minPrice
         )
       }
 
       if (filtersToApply.maxPrice > 0) {
         filtered = filtered.filter(listing =>
-          listing.monthly_rent <= filtersToApply.maxPrice
+          (listing.price || listing.monthly_rent) <= filtersToApply.maxPrice
         )
       }
 
@@ -495,9 +517,11 @@ export default function Component({
     // Track view when property is selected
     if (property?.id) {
       try {
+        console.log('👁️ Tracking view for listing:', property.id);
         await trackListingView(property.id);
+        console.log('✅ View tracked successfully for listing:', property.id);
       } catch (error) {
-        console.error('Error tracking view:', error);
+        console.error('❌ Error tracking view:', error);
       }
     }
 
@@ -595,24 +619,26 @@ export default function Component({
   }
 
   // Memoize the properties data for the map to prevent unnecessary re-renders
-  const mapProperties = useMemo(() =>
-    filteredListings
-      .filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
+  const mapProperties = useMemo(() => {
+    const props = filteredListings
+      .filter((p) => typeof p.latitude === "number" && typeof p.longitude === "number")
       .map((p) => ({
         id: p.id,
-        lat: p.lat,
-        lng: p.lng,
-        monthly_rent: p.monthly_rent,
-      })), [filteredListings]
-  );
+        lat: p.latitude,
+        lng: p.longitude,
+        monthly_rent: p.price || p.monthly_rent,
+      }));
+    console.log('Map properties:', JSON.stringify(props));
+    return props;
+  }, [filteredListings]);
 
   // Memoize the selected property for the map
   const mapSelectedProperty = useMemo(() =>
-    selectedProperty && typeof selectedProperty.lat === "number" && typeof selectedProperty.lng === "number" ? {
+    selectedProperty && typeof selectedProperty.latitude === "number" && typeof selectedProperty.longitude === "number" ? {
       id: selectedProperty.id,
-      lat: selectedProperty.lat,
-      lng: selectedProperty.lng,
-      monthly_rent: selectedProperty.monthly_rent,
+      lat: selectedProperty.latitude,
+      lng: selectedProperty.longitude,
+      monthly_rent: selectedProperty.price || selectedProperty.monthly_rent,
     } : null, [selectedProperty]
   );
 
@@ -991,7 +1017,7 @@ export default function Component({
 
                             {/* Price Badge */}
                             <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-lg">
-                              <span className="text-lg font-bold text-gray-900">€{property.monthly_rent}</span>
+                              <span className="text-lg font-bold text-gray-900">€{property.price || property.monthly_rent}</span>
                               <span className="text-sm text-gray-600"> / {property.rent_frequency || "month"}</span>
                             </div>
 
@@ -1007,8 +1033,14 @@ export default function Component({
                           <div className="p-4 space-y-3">
                             {/* Property name takes full width at top */}
                             <h3 className="font-semibold text-lg leading-tight line-clamp-2 break-words">
-                              {property.property_name}
+                              {property.title || property.property_name}
                             </h3>
+                            
+                            {/* Location */}
+                            <div className="flex items-center gap-1 text-sm text-gray-600">
+                              <MapPin className="h-4 w-4" />
+                              <span className="line-clamp-1">{property.city}, {property.county}</span>
+                            </div>
 
                             {/* Badges and amenities in one row - Mobile */}
                             <div className="flex items-center gap-2 overflow-hidden">
@@ -1039,7 +1071,7 @@ export default function Component({
                                 )}
                               </div>
                               <div className="text-right">
-                                <span className="text-xl font-bold">€{property.monthly_rent}</span>
+                                <span className="text-xl font-bold">€{property.price || property.monthly_rent}</span>
                                 <span className="text-gray-500 text-sm"> / {property.rent_frequency || "month"}</span>
                               </div>
                             </div>
@@ -1167,7 +1199,7 @@ export default function Component({
                                 )}
                               </div>
                               <div className="text-right">
-                                <span className="text-xl font-bold">€{property.monthly_rent}</span>
+                                <span className="text-xl font-bold">€{property.price || property.monthly_rent}</span>
                                 <span className="text-muted-foreground text-sm"> / {property.rent_frequency || "month"}</span>
                               </div>
                             </div>

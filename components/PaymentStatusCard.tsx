@@ -290,11 +290,14 @@ export function PaymentStatusCard({ listing, onStatusUpdate }: PaymentStatusCard
             variant="outline"
             size="sm"
             onClick={() => {
-              console.log('Manual refresh requested');
+              console.log('Refresh Status button clicked');
               if (onStatusUpdate) {
+                console.log('Calling onStatusUpdate callback');
                 onStatusUpdate();
+              } else {
+                console.log('No onStatusUpdate callback, reloading page');
+                window.location.reload();
               }
-              window.location.reload();
             }}
             className="w-full text-xs"
           >

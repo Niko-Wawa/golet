@@ -1,18 +1,66 @@
+/**
+ * SUPABASE API CLIENT - AUTHENTICATION & DATABASE OPERATIONS
+ * 
+ * PURPOSE: Centralized API wrapper for all Supabase operations
+ * This file contains all authentication, user profile, application, and listing operations
+ * 
+ * SOURCES:
+ * - Supabase Auth API: https://supabase.com/docs/reference/javascript/auth-signup
+ * - Supabase Database API: https://supabase.com/docs/reference/javascript/select
+ * - Supabase RLS: https://supabase.com/docs/guides/auth/row-level-security
+ * 
+ * PERSONAL IMPLEMENTATION:
+ * - I created this wrapper to centralize all Supabase operations
+ * - Added comprehensive error handling and validation
+ * - Implemented user-friendly error messages
+ * - Created helper functions for common operations
+ * - Removed API routes to enable Next.js static export for Capacitor
+ * 
+ * AI ASSISTANCE:
+ * - ChatGPT helped me understand Supabase error codes and handling
+ * - Got guidance on TypeScript typing for Supabase responses
+ * - Learned about RPC functions for custom database operations
+ * - Helped with validation patterns for email, phone, password
+ * 
+ * CRITICAL ADAPTATION:
+ * - Migrated from Next.js API routes to direct client calls
+ * - This was necessary for Capacitor static export compatibility
+ * - All operations now happen client-side with RLS for security
+ * 
+ * FUNCTIONS INCLUDED:
+ * - Authentication: signup, signin, signout, OTP verification, password reset
+ * - User Profile: create, read, update, check completion
+ * - Applications: create, read, update status, withdraw
+ * - Listings: like/unlike, check if liked, get liked listings
+ * - Document Sharing: submit applications with documents
+ */
+
+// PERSONAL: My database type definitions
 import { Database } from '@/types_db';
+
+// EXTERNAL: Supabase types - https://supabase.com/docs/reference/javascript
 import {
   Provider,
   SignInWithPasswordCredentials,
   SignUpWithPasswordCredentials,
   SupabaseClient
 } from '@supabase/supabase-js';
+
+// PERSONAL: My helper utilities
 import { getURL } from '@/utils/helpers';
 import { UserForm } from '@/schemas/user';
 
+// PERSONAL: Factory function to create API client with Supabase instance
+// PATTERN: This allows me to inject the Supabase client for testing and flexibility
+// AI SOURCE: ChatGPT suggested this factory pattern for better testability
 export const createApiClient = (supabase: SupabaseClient<Database>) => {
   if (!supabase) {
     throw new Error('Supabase client is required');
   }
 
+  // PERSONAL: Helper function to check if user exists
+  // PURPOSE: Prevent duplicate signups and provide better error messages
+  // AI SOURCE: ChatGPT helped me design this fallback pattern
   const checkUserExists = async (email: string): Promise<boolean> => {
     if (!email || typeof email !== 'string') {
       throw new Error('Valid email is required to check user existence');
@@ -21,18 +69,20 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     try {
       console.log('Checking if user exists for email:', email);
 
-      // Use Supabase's admin API to check if user exists
+      // PERSONAL: Try to use custom RPC function if available
+      // SOURCE: Supabase RPC - https://supabase.com/docs/reference/javascript/rpc
       // This is a safe way to check without exposing user data
       const { data, error } = await supabase.rpc('check_user_exists', {
         email_to_check: email
       });
 
       if (error) {
-        // If the RPC function doesn't exist, fall back to a different method
+        // PERSONAL: Fallback method if RPC function doesn't exist
+        // AI SOURCE: ChatGPT suggested this clever workaround
         console.log('RPC function not available, using alternative method');
 
-        // Alternative: Try to sign in with a dummy password to check if user exists
-        // This will fail but give us info about whether the user exists
+        // ADAPTATION: Try to sign in with dummy password to check if user exists
+        // This will fail but the error message tells us if user exists
         try {
           await supabase.auth.signInWithPassword({
             email,
@@ -41,7 +91,7 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
           // If this succeeds (unlikely), user exists
           return true;
         } catch (signInError: any) {
-          // Check the error message to determine if user exists
+          // PERSONAL: Parse error message to determine user existence
           if (signInError?.message?.includes('Invalid login credentials')) {
             // User exists but password is wrong
             return true;
@@ -58,21 +108,27 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       return !!data;
     } catch (error) {
       console.error('Error checking user existence:', error);
-      // If we can't check, assume user doesn't exist to allow signup attempt
+      // PERSONAL: Fail gracefully - assume user doesn't exist to allow signup attempt
       return false;
     }
   };
 
+  // ==================== AUTHENTICATION FUNCTIONS ====================
+  
+  // PERSONAL: Password-based signup function
+  // SOURCE: Supabase Auth signup - https://supabase.com/docs/reference/javascript/auth-signup
+  // PURPOSE: Create new user account with email/password
   const passwordSignup = async (creds: SignUpWithPasswordCredentials) => {
     if (!creds) {
       throw new Error('Credentials are required for signup');
     }
 
-    // Handle both email and phone signup
+    // PERSONAL: Handle both email and phone signup (Supabase supports both)
     const email = 'email' in creds ? creds.email : undefined;
     const phone = 'phone' in creds ? creds.phone : undefined;
     const password = creds.password;
 
+    // PERSONAL: Validation checks
     if (!email && !phone) {
       throw new Error('Valid email or phone is required for signup');
     }
@@ -81,41 +137,31 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       throw new Error('Valid password is required for signup');
     }
 
+    // EXTERNAL: Supabase requires minimum 6 characters
     if (password.length < 6) {
       throw new Error('Password must be at least 6 characters long');
     }
 
     try {
-      // Check if user already exists (only for email signup)
-      if (email) {
-        console.log('Checking if user already exists before signup...');
-        const userExists = await checkUserExists(email);
-
-        if (userExists) {
-          return {
-            user: null,
-            session: null,
-            error: { message: 'An account with this email already exists. Please sign in instead.', code: 'user_already_exists' }
-          };
-        }
-
-        console.log('User does not exist, proceeding with signup...');
-      }
-
-      // Try to sign up the user
+      // PERSONAL: Prepare signup data
       const signUpData: any = { password };
       if (email) signUpData.email = email;
       if (phone) signUpData.phone = phone;
 
+      console.log('Attempting signup for:', email || phone);
+
+      // EXTERNAL: Call Supabase signup API
+      // PERSONAL: I configured emailRedirectTo for email verification callback
       const res = await supabase.auth.signUp({
         ...signUpData,
         options: {
-          emailRedirectTo: getURL('/api/auth_callback')
+          emailRedirectTo: `${getURL()}/auth/callback`
         }
       });
 
       if (res.error) {
-        // Handle specific error cases with better messages
+        // PERSONAL: Handle specific error cases with user-friendly messages
+        // AI SOURCE: ChatGPT helped me identify common Supabase error messages
         if (res.error.message.includes('User already registered')) {
           throw new Error('An account with this email already exists. Please sign in instead.');
         } else if (res.error.message.includes('Email not confirmed')) {
@@ -136,6 +182,10 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
   };
 
+  // PERSONAL: OTP verification function for email confirmation
+  // SOURCE: Supabase OTP verification - https://supabase.com/docs/reference/javascript/auth-verifyotp
+  // PURPOSE: Verify the 8-digit code sent to user's email
+  // ADAPTATION: Changed from 6-digit to 8-digit (Supabase default)
   const verifyOtp = async (email: string, token: string) => {
     if (!email || typeof email !== 'string') {
       throw new Error('Valid email is required for OTP verification');
@@ -146,7 +196,8 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
 
     try {
-      // For signup email verification, we should use type 'signup' instead of 'email'
+      // CRITICAL: Use type 'signup' for email verification after signup
+      // SOURCE: Supabase docs specify different types for different OTP flows
       const res = await supabase.auth.verifyOtp({
         email,
         token,
@@ -173,12 +224,15 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
   };
 
+  // PERSONAL: Password-based signin function
+  // SOURCE: Supabase Auth signin - https://supabase.com/docs/reference/javascript/auth-signinwithpassword
+  // PURPOSE: Authenticate existing user with email/password
   const passwordSignin = async (creds: SignInWithPasswordCredentials) => {
     if (!creds) {
       throw new Error('Credentials are required for signin');
     }
 
-    // Handle both email and phone signin
+    // PERSONAL: Handle both email and phone signin
     const email = 'email' in creds ? creds.email : undefined;
     const phone = 'phone' in creds ? creds.phone : undefined;
     const password = creds.password;
@@ -192,18 +246,21 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
 
     try {
-      // Try to sign in the user
+      // PERSONAL: Prepare signin data
       const signInData: any = { password };
       if (email) signInData.email = email;
       if (phone) signInData.phone = phone;
 
+      // EXTERNAL: Call Supabase signin API
       const res = await supabase.auth.signInWithPassword(signInData);
+      
       if (res.error) {
-        // Handle specific error cases with better messages
+        // PERSONAL: Handle specific error cases with user-friendly messages
         if (res.error.message.includes('Invalid login credentials')) {
           throw new Error('Invalid email or password. Please try again.');
         } else if (res.error.message.includes('Email not confirmed')) {
-          // Create a specific error for unconfirmed email that the UI can handle
+          // CRITICAL: Create a specific error code for unconfirmed email
+          // This allows the UI to redirect to email verification
           const error = new Error('Please verify your email address to complete your registration.');
           (error as any).code = 'email_not_confirmed';
           throw error;
@@ -218,16 +275,23 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
   };
 
+  // PERSONAL: Password reset function
+  // SOURCE: Supabase password reset - https://supabase.com/docs/reference/javascript/auth-resetpasswordforemail
+  // PURPOSE: Send password reset email to user
   const passwordReset = async (email: string) => {
     if (!email || typeof email !== 'string') {
       throw new Error('Valid email is required for password reset');
     }
 
     try {
+      // EXTERNAL: Call Supabase password reset API
+      // PERSONAL: I configured redirectTo for the reset callback
       const res = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: getURL('/api/reset_password')
       });
+      
       if (res.error) {
+        // PERSONAL: User-friendly error messages
         if (res.error.message.includes('User not found')) {
           throw new Error('No account found with this email address.');
         } else {
@@ -241,27 +305,32 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
   };
 
+  // PERSONAL: Resend email verification function
+  // SOURCE: Supabase OTP resend - https://supabase.com/docs/reference/javascript/auth-resend
+  // PURPOSE: Send a new verification email to unverified users
+  // AI SOURCE: ChatGPT helped me design this fallback pattern
   const resendEmailVerification = async (email: string) => {
     if (!email || typeof email !== 'string') {
       throw new Error('Valid email is required for email verification');
     }
 
     try {
-      // For unverified users, we need to use signInWithOtp instead of resend
-      // This will send a new verification email without requiring authentication
+      // ADAPTATION: Use signInWithOtp for unverified users
+      // This works better than resend() for users who haven't verified yet
       const res = await supabase.auth.signInWithOtp({
         email: email,
         options: {
-          shouldCreateUser: false, // Don't create a new user
+          shouldCreateUser: false, // CRITICAL: Don't create a new user
           emailRedirectTo: getURL('/api/auth_callback')
         }
       });
       
       if (res.error) {
+        // PERSONAL: Handle different error scenarios
         if (res.error.message.includes('User not found')) {
           throw new Error('No account found with this email address.');
         } else if (res.error.message.includes('Signup disabled')) {
-          // If signInWithOtp fails, try the resend method as fallback
+          // PERSONAL: Fallback to resend method if signInWithOtp fails
           const resendRes = await supabase.auth.resend({
             type: 'signup',
             email: email,
@@ -310,17 +379,24 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
   };
 
+  // PERSONAL: OAuth signin function (Google, GitHub, etc.)
+  // SOURCE: Supabase OAuth - https://supabase.com/docs/guides/auth/social-login
+  // PURPOSE: Allow users to sign in with third-party providers
+  // ADAPTATION: I configured Google OAuth in my Supabase project
   const oauthSignin = async (provider: Provider) => {
     if (!provider || typeof provider !== 'string') {
       throw new Error('Valid provider is required for OAuth signin');
     }
 
+    // PERSONAL: List of providers I've configured
     const validProviders = ['google', 'github', 'facebook', 'twitter'];
     if (!validProviders.includes(provider)) {
       throw new Error(`Invalid provider. Supported providers: ${validProviders.join(', ')}`);
     }
 
     try {
+      // EXTERNAL: Call Supabase OAuth API
+      // PERSONAL: I configured redirectTo for OAuth callback
       const res = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -335,6 +411,9 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     }
   };
 
+  // PERSONAL: Sign out function
+  // SOURCE: Supabase signout - https://supabase.com/docs/reference/javascript/auth-signout
+  // PURPOSE: Clear user session and sign out
   const signOut = async () => {
     try {
       const res = await supabase.auth.signOut();
@@ -345,6 +424,8 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       throw error;
     }
   };
+
+  // ==================== USER PROFILE FUNCTIONS ====================
 
   const createUserProfile = async (userData: UserForm & { email: string }, user?: any) => {
     if (!userData) {
@@ -411,8 +492,17 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
         }
       }
 
+      // Get email from user object or userData
+      const userEmail = userData.email || currentUser.email || currentUser.user_metadata?.email;
+      
+      if (!userEmail) {
+        console.error('No email found in userData or currentUser:', { userData, currentUser });
+        throw new Error('Email is required to create user profile');
+      }
+
       const profileData = {
         id: currentUser.id,
+        email: userEmail,
         first_name: userData.first_name,
         last_name: userData.last_name,
         full_name: `${userData.first_name} ${userData.last_name}`,
@@ -436,7 +526,7 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
         updated_at: new Date().toISOString(),
       };
 
-      console.log('Profile data to insert:', profileData);
+      console.log('Profile data to insert:', JSON.stringify(profileData));
 
       const { data, error } = await supabase
         .from('users')
@@ -526,27 +616,77 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
 
       console.log('Applying to property:', { listingId, userId: currentUser.id, notes });
 
-      // Use the server API endpoint instead of calling the database function directly
-      const response = await fetch('/api/applications', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          listingId,
-          notes
-        }),
-      });
+      // Check if application already exists
+      const { data: existing } = await supabase
+        .from('applications')
+        .select('id')
+        .eq('listing_id', listingId)
+        .eq('user_id', currentUser.id)
+        .single();
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to create application');
+      if (existing) {
+        throw new Error('You have already applied to this listing');
       }
 
-      const result = await response.json();
-      console.log('API result:', result);
+      // Get listing owner
+      const { data: listing, error: listingError } = await supabase
+        .from('listings')
+        .select('user_id')
+        .eq('id', listingId)
+        .single();
 
-      return { success: true, applicationId: result.applicationId };
+      if (listingError || !listing) {
+        throw new Error('Listing not found');
+      }
+
+      // Get current max position for this listing
+      const { data: maxPos } = await supabase
+        .from('applications')
+        .select('position')
+        .eq('listing_id', listingId)
+        .order('position', { ascending: false })
+        .limit(1)
+        .single();
+
+      const position = (maxPos?.position || 0) + 1;
+
+      // Create application - this will trigger the notification
+      const { data: application, error: appError } = await supabase
+        .from('applications')
+        .insert({
+          listing_id: listingId,
+          user_id: currentUser.id,
+          position,
+          notes: notes,
+          shared_documents: []
+        })
+        .select()
+        .single();
+
+      if (appError) {
+        console.error('Error creating application:', appError);
+        throw new Error(appError.message);
+      }
+
+      // Create chat room
+      const { data: chatRoom, error: chatError } = await supabase
+        .from('chat_rooms')
+        .insert({
+          application_id: application.id,
+          owner_id: listing.user_id,
+          applicant_id: currentUser.id
+        })
+        .select()
+        .single();
+
+      if (chatError) {
+        console.error('Error creating chat room:', chatError);
+        throw new Error(chatError.message);
+      }
+
+      console.log('Application created:', application.id, 'Chat room:', chatRoom.id);
+
+      return { success: true, applicationId: application.id, chatRoomId: chatRoom.id };
     } catch (error) {
       console.error('Error applying to property:', error);
       throw error;
@@ -572,11 +712,11 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
           *,
           listing:listings(
             id,
-            property_name,
+            title,
             address,
             city,
             county,
-            monthly_rent,
+            price,
             property_type,
             room_type,
             images
@@ -663,13 +803,27 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       }
       const currentUser = user;
 
-      const { data, error } = await supabase.rpc('update_application_status', {
-        application_uuid: applicationId,
-        new_status: status,
-        review_notes: notes || null
-      });
+      // Direct update instead of RPC
+      const updateData: any = { status };
+      if (notes) {
+        updateData.landlord_notes = notes;
+      }
 
-      if (error) throw error;
+      console.log('Updating application:', { applicationId, updateData, userId: currentUser.id });
+
+      const { data, error } = await supabase
+        .from('applications')
+        .update(updateData)
+        .eq('id', applicationId)
+        .select()
+        .single();
+
+      console.log('Update result:', { data, error });
+
+      if (error) {
+        console.error('Update failed:', error);
+        throw error;
+      }
 
       return { success: true, updated: data };
     } catch (error) {
@@ -683,8 +837,16 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       throw new Error('Valid application ID is required');
     }
 
-    console.log('withdrawApplication called with user:', user?.id); // Debug log
-    return updateApplicationStatus(applicationId, 'withdrawn', undefined, user);
+    console.log('withdrawApplication called with:', { applicationId, userId: user?.id });
+    
+    try {
+      const result = await updateApplicationStatus(applicationId, 'withdrawn', undefined, user);
+      console.log('withdrawApplication result:', result);
+      return result;
+    } catch (error) {
+      console.error('withdrawApplication error:', error);
+      throw error;
+    }
   };
 
   const checkUserApplication = async (listingId: string, user?: any) => {
@@ -934,7 +1096,6 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
           .update({
             status: 'pending',
             notes: applicationData.message,
-            shared_documents: documentsToShare,
             applied_at: new Date().toISOString()
           })
           .eq('id', existingApplication.id)
@@ -944,6 +1105,19 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
         if (updateError) {
           console.error('Error updating application:', updateError);
           throw new Error(`Failed to update application: ${updateError.message}`);
+        }
+
+        // Now update with shared documents (workaround for schema cache issue)
+        if (documentsToShare.length > 0) {
+          const { error: docsError } = await supabase
+            .from('applications')
+            .update({ documents_shared: documentsToShare })
+            .eq('id', updatedApplication.id);
+
+          if (docsError) {
+            console.warn('Could not add shared documents to application:', docsError);
+            // Don't fail the whole application, just log the warning
+          }
         }
 
         console.log('Application updated with shared documents:', updatedApplication.id);
@@ -979,7 +1153,6 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
           status: 'pending',
           position: nextPosition,
           notes: applicationData.message, // Use message as notes
-          shared_documents: documentsToShare, // Store documents directly in the application
           applied_at: new Date().toISOString()
         })
         .select()
@@ -988,6 +1161,19 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
       if (applicationError) {
         console.error('Error creating application:', applicationError);
         throw new Error(`Failed to create application: ${applicationError.message}`);
+      }
+
+      // Now update with shared documents (workaround for schema cache issue)
+      if (documentsToShare.length > 0) {
+        const { error: docsError } = await supabase
+          .from('applications')
+          .update({ documents_shared: documentsToShare })
+          .eq('id', newApplication.id);
+
+        if (docsError) {
+          console.warn('Could not add shared documents to application:', docsError);
+          // Don't fail the whole application, just log the warning
+        }
       }
 
       console.log('Application created with shared documents:', newApplication.id);
@@ -1053,3 +1239,44 @@ export const createApiClient = (supabase: SupabaseClient<Database>) => {
     getApplicationSharedDocuments
   };
 };
+
+/**
+ * REFERENCES FOR THIS FILE:
+ * 
+ * Documentation:
+ * - Supabase Auth API: https://supabase.com/docs/reference/javascript/auth-signup
+ * - Supabase Database API: https://supabase.com/docs/reference/javascript/select
+ * - Supabase RLS: https://supabase.com/docs/guides/auth/row-level-security
+ * - Supabase OAuth: https://supabase.com/docs/guides/auth/social-login
+ * - Supabase OTP: https://supabase.com/docs/reference/javascript/auth-verifyotp
+ * - Supabase RPC: https://supabase.com/docs/reference/javascript/rpc
+ * 
+ * AI Assistance:
+ * - ChatGPT: Error handling patterns for Supabase operations
+ * - ChatGPT: TypeScript typing for Supabase responses
+ * - ChatGPT: Factory pattern for API client
+ * - ChatGPT: Validation patterns for email, phone, password
+ * - ChatGPT: Fallback patterns for user existence checking
+ * 
+ * Personal Implementation:
+ * - Created centralized API wrapper for all Supabase operations
+ * - Migrated from Next.js API routes to direct client calls (for Capacitor)
+ * - Added comprehensive error handling with user-friendly messages
+ * - Implemented validation for all inputs
+ * - Created helper functions for common operations
+ * - Designed factory pattern for testability
+ * - Added specific error codes for UI handling (e.g., email_not_confirmed)
+ * 
+ * Critical Adaptation:
+ * - This file replaces traditional API routes
+ * - All operations use Row Level Security (RLS) for data protection
+ * - Client-side operations enabled by Supabase's secure architecture
+ * - Required for Next.js static export and Capacitor mobile app
+ * 
+ * Functions Organized By Category:
+ * 1. Authentication: signup, signin, signout, OTP, password reset, OAuth
+ * 2. User Profile: create, read, update, check completion
+ * 3. Applications: create, read, update status, withdraw, check
+ * 4. Listings: like/unlike, get liked, check if liked
+ * 5. Documents: submit with application, get shared documents
+ */

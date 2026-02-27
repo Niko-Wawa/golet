@@ -1,3 +1,6 @@
+-- PERSONAL: Database setup script
+-- PURPOSE: Configure document storage bucket and policies
+
 -- Run this in your Supabase SQL editor to set up document storage
 
 -- Create storage bucket for user documents if it doesn't exist
