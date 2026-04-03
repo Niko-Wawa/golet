@@ -1,0 +1,6 @@
+{
+  "/src/main/assets/public/landing/icon.ico/route": "app/src/main/assets/public/landing/icon.ico/route.js",
+  "/src/main/assets/public/landing/icon.png/route": "app/src/main/assets/public/landing/icon.png/route.js",
+  "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico/route": "app/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico/route.js",
+  "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png/route": "app/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png/route.js"
+}

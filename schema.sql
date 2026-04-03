@@ -1,3 +1,7 @@
+-- ORGANISATIONAL: Database schema template
+-- SOURCE: Supabase Stripe integration template
+-- ADAPTATION: Modified for GoLet project needs
+
 /** 
 * USERS
 * Note: This table contains user data. Users should only be able to view and update their own data.

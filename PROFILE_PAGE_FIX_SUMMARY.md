@@ -1,3 +1,6 @@
+<!-- PERSONAL: Development fix summary -->
+<!-- PURPOSE: Document profile page hook violation fix -->
+
 # Profile Page Hook Fix Summary
 
 ## 🚨 **CRITICAL ISSUE FIXED**

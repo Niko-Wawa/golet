@@ -1,0 +1,128 @@
+{
+  "version": 4,
+  "routes": {
+    "/src/main/assets/public/landing/icon.png": {
+      "initialHeaders": {
+        "cache-control": "public, immutable, no-transform, max-age=31536000",
+        "content-type": "image/png",
+        "x-next-cache-tags": "_N_T_/layout,_N_T_/src/layout,_N_T_/src/main/layout,_N_T_/src/main/assets/layout,_N_T_/src/main/assets/public/layout,_N_T_/src/main/assets/public/landing/layout,_N_T_/src/main/assets/public/landing/icon.png/layout,_N_T_/src/main/assets/public/landing/icon.png/route,_N_T_/src/main/assets/public/landing/icon.png/"
+      },
+      "experimentalBypassFor": [
+        {
+          "type": "header",
+          "key": "Next-Action"
+        },
+        {
+          "type": "header",
+          "key": "content-type",
+          "value": "multipart/form-data;.*"
+        }
+      ],
+      "initialRevalidateSeconds": false,
+      "srcRoute": "/src/main/assets/public/landing/icon.png",
+      "dataRoute": null,
+      "allowHeader": [
+        "host",
+        "x-matched-path",
+        "x-prerender-revalidate",
+        "x-prerender-revalidate-if-generated",
+        "x-next-revalidated-tags",
+        "x-next-revalidate-tag-token"
+      ]
+    },
+    "/src/main/assets/public/landing/icon.ico": {
+      "initialHeaders": {
+        "cache-control": "public, immutable, no-transform, max-age=31536000",
+        "content-type": "image/x-icon",
+        "x-next-cache-tags": "_N_T_/layout,_N_T_/src/layout,_N_T_/src/main/layout,_N_T_/src/main/assets/layout,_N_T_/src/main/assets/public/layout,_N_T_/src/main/assets/public/landing/layout,_N_T_/src/main/assets/public/landing/icon.ico/layout,_N_T_/src/main/assets/public/landing/icon.ico/route,_N_T_/src/main/assets/public/landing/icon.ico/"
+      },
+      "experimentalBypassFor": [
+        {
+          "type": "header",
+          "key": "Next-Action"
+        },
+        {
+          "type": "header",
+          "key": "content-type",
+          "value": "multipart/form-data;.*"
+        }
+      ],
+      "initialRevalidateSeconds": false,
+      "srcRoute": "/src/main/assets/public/landing/icon.ico",
+      "dataRoute": null,
+      "allowHeader": [
+        "host",
+        "x-matched-path",
+        "x-prerender-revalidate",
+        "x-prerender-revalidate-if-generated",
+        "x-next-revalidated-tags",
+        "x-next-revalidate-tag-token"
+      ]
+    },
+    "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png": {
+      "initialHeaders": {
+        "cache-control": "public, immutable, no-transform, max-age=31536000",
+        "content-type": "image/png",
+        "x-next-cache-tags": "_N_T_/layout,_N_T_/build/layout,_N_T_/build/intermediates/layout,_N_T_/build/intermediates/assets/layout,_N_T_/build/intermediates/assets/debug/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png/route,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png/"
+      },
+      "experimentalBypassFor": [
+        {
+          "type": "header",
+          "key": "Next-Action"
+        },
+        {
+          "type": "header",
+          "key": "content-type",
+          "value": "multipart/form-data;.*"
+        }
+      ],
+      "initialRevalidateSeconds": false,
+      "srcRoute": "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.png",
+      "dataRoute": null,
+      "allowHeader": [
+        "host",
+        "x-matched-path",
+        "x-prerender-revalidate",
+        "x-prerender-revalidate-if-generated",
+        "x-next-revalidated-tags",
+        "x-next-revalidate-tag-token"
+      ]
+    },
+    "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico": {
+      "initialHeaders": {
+        "cache-control": "public, immutable, no-transform, max-age=31536000",
+        "content-type": "image/x-icon",
+        "x-next-cache-tags": "_N_T_/layout,_N_T_/build/layout,_N_T_/build/intermediates/layout,_N_T_/build/intermediates/assets/layout,_N_T_/build/intermediates/assets/debug/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico/layout,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico/route,_N_T_/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico/"
+      },
+      "experimentalBypassFor": [
+        {
+          "type": "header",
+          "key": "Next-Action"
+        },
+        {
+          "type": "header",
+          "key": "content-type",
+          "value": "multipart/form-data;.*"
+        }
+      ],
+      "initialRevalidateSeconds": false,
+      "srcRoute": "/build/intermediates/assets/debug/mergeDebugAssets/public/landing/icon.ico",
+      "dataRoute": null,
+      "allowHeader": [
+        "host",
+        "x-matched-path",
+        "x-prerender-revalidate",
+        "x-prerender-revalidate-if-generated",
+        "x-next-revalidated-tags",
+        "x-next-revalidate-tag-token"
+      ]
+    }
+  },
+  "dynamicRoutes": {},
+  "notFoundRoutes": [],
+  "preview": {
+    "previewModeId": "126904eeaf3588d7a3e9c7a860763e35",
+    "previewModeSigningKey": "fd9cda6d6b9f10049550bb525798362f836f3b8636833a632a0d76f5fbf6892b",
+    "previewModeEncryptionKey": "5057575c8854ddb6597bc493381fbc68153008966e93b76a4ef9a96b65e320d5"
+  }
+}

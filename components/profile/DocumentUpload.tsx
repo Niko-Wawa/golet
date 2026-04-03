@@ -1,16 +1,25 @@
+// PERSONAL: Document upload component with end-to-end encryption
+// PURPOSE: Allow users to securely upload, download, and manage rental application documents
+// FEATURES: Client-side AES-GCM encryption, Capacitor filesystem integration for Android
+// DATE: February 6, 2026
+
 "use client"
 
+// ORGANISATIONAL: React imports from Next.js template
 import { useState, useRef, useEffect } from "react"
+
+// ORGANISATIONAL: shadcn/ui component imports
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
+
+// ORGANISATIONAL: Lucide React icons
 import {
   File,
   Trash2,
-  Eye,
   Download,
   FileText,
   Image as ImageIcon,
@@ -28,11 +37,27 @@ import {
   Shield,
   ShieldCheck
 } from "lucide-react"
+
+// PERSONAL: My document schema and helpers
 import { documentTypeEnum, documentHelpers, DocumentType } from "@/schemas/documents"
+
+// EXTERNAL: Supabase client for storage operations
+// SOURCE: Supabase JavaScript Client documentation
 import { createClient } from "@/utils/supabase/client"
+
+// PERSONAL: My auth provider for user context
 import { useAuth } from "@/components/providers/AuthProvider"
+
+// PERSONAL: My encryption utility for AES-GCM encryption
+// AI SOURCE: ChatGPT helped me understand Web Crypto API implementation
 import { DocumentEncryption } from "@/utils/encryption"
 
+// EXTERNAL: Capacitor plugins for native file system access
+// SOURCE: Capacitor Filesystem documentation
+import { Filesystem, Directory } from '@capacitor/filesystem'
+import { Capacitor } from '@capacitor/core'
+
+// PERSONAL: TypeScript interface for stored document structure
 interface StoredDocument {
   name: string
   id: string
@@ -96,6 +121,9 @@ export function DocumentUpload({ disabled = false }: DocumentUploadProps) {
     }
   }, [user])
 
+  // PERSONAL: Load user's documents from Supabase Storage
+  // PURPOSE: Fetch all encrypted documents for the current user
+  // EXTERNAL: Supabase Storage list() method from documentation
   const loadDocuments = async () => {
     if (!user) return
 
@@ -181,6 +209,11 @@ export function DocumentUpload({ disabled = false }: DocumentUploadProps) {
     setNewDocument(prev => ({ ...prev, file }))
   }
 
+  // PERSONAL: Upload document with client-side encryption
+  // PURPOSE: Encrypt document using AES-GCM before uploading to Supabase Storage
+  // AI SOURCE: ChatGPT helped me understand AES-GCM encryption flow
+  // SECURITY: Encryption key and IV stored in filename metadata for security
+  // DATE: February 6, 2026
   const uploadDocument = async () => {
     if (!user || !newDocument.file || !newDocument.type || !newDocument.name.trim()) {
       toast({
@@ -285,6 +318,9 @@ export function DocumentUpload({ disabled = false }: DocumentUploadProps) {
     }
   }
 
+  // PERSONAL: Delete document from Supabase Storage
+  // PURPOSE: Remove document and update UI
+  // EXTERNAL: Supabase Storage remove() method
   const deleteDocument = async (document: StoredDocument) => {
     if (!user) return
 
@@ -317,6 +353,12 @@ export function DocumentUpload({ disabled = false }: DocumentUploadProps) {
     }
   }
 
+  // PERSONAL: Download and decrypt document to device
+  // PURPOSE: Download encrypted file, decrypt it, save to Android Documents folder
+  // EXTERNAL: Capacitor Filesystem API for native file access
+  // SOURCE: Capacitor Filesystem documentation
+  // CHALLENGE: Had to overcome Android file:// URI restrictions
+  // DATE: February 6, 2026
   const downloadDocument = async (document: StoredDocument) => {
     try {
       const supabase = createClient()
@@ -347,78 +389,71 @@ export function DocumentUpload({ disabled = false }: DocumentUploadProps) {
           const encryptedBuffer = await data.arrayBuffer()
           const iv = new Uint8Array(docInfo.encryptionIv.split(',').map(Number))
 
-          console.log('Decryption info:', {
-            encryptedSize: encryptedBuffer.byteLength,
-            keyLength: docInfo.encryptionKey.length,
-            ivLength: iv.length,
-            originalMimeType: docInfo.mimeType
-          })
-
           const decryptedBuffer = await DocumentEncryption.decryptFile(
             encryptedBuffer,
             docInfo.encryptionKey,
             iv
           )
 
-          console.log('Decrypted successfully, size:', decryptedBuffer.byteLength)
-
           // Create blob with original mime type
           const originalMimeType = docInfo.mimeType || 'application/octet-stream'
           finalBlob = new Blob([decryptedBuffer], { type: originalMimeType })
-
-          console.log('Created blob with type:', originalMimeType)
         } catch (decryptError) {
           console.error('Decryption failed:', decryptError)
           throw new Error(`Decryption failed: ${decryptError instanceof Error ? decryptError.message : 'Unknown error'}`)
         }
 
-        // Use the ORIGINAL filename if available, otherwise use custom name with proper extension
-        if (docInfo.originalFilename) {
-          // Use the original filename directly (e.g., "Employment_Letter.pdf")
-          fileName = docInfo.originalFilename
-        } else {
-          // Fallback: use custom name with proper extension
-          const customName = docInfo.name || 'document'
-          let extension = ''
-
-          if (docInfo.mimeType?.includes('pdf')) {
-            extension = '.pdf'
-          } else if (docInfo.mimeType?.includes('image/jpeg') || docInfo.mimeType?.includes('image/jpg')) {
-            extension = '.jpg'
-          } else if (docInfo.mimeType?.includes('image/png')) {
-            extension = '.png'
-          } else if (docInfo.mimeType?.includes('image/webp')) {
-            extension = '.webp'
-          } else if (docInfo.mimeType?.includes('application/msword')) {
-            extension = '.doc'
-          } else if (docInfo.mimeType?.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
-            extension = '.docx'
-          } else {
-            extension = '.pdf' // Default fallback
-          }
-
-          fileName = customName.includes('.') ? customName : `${customName}${extension}`
-        }
+        fileName = docInfo.originalFilename || docInfo.name || 'document.pdf'
       } else {
         // Not encrypted, use as-is
         finalBlob = data
         fileName = docInfo.name || document.name
       }
 
-      // Create download link
-      const url = URL.createObjectURL(finalBlob)
-      const a = window.document.createElement('a')
-      a.href = url
-      a.download = fileName
-      window.document.body.appendChild(a)
-      a.click()
-      window.document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+      // Check if running on native platform (Android/iOS)
+      if (Capacitor.isNativePlatform()) {
+        // Convert blob to base64
+        const reader = new FileReader()
+        reader.readAsDataURL(finalBlob)
+        reader.onloadend = async () => {
+          try {
+            const base64Data = reader.result as string
+            const base64Content = base64Data.split(',')[1]
 
-      if (docInfo.encrypted) {
+            // Save to Documents directory
+            const result = await Filesystem.writeFile({
+              path: fileName,
+              data: base64Content,
+              directory: Directory.Documents,
+            })
+
+            toast({
+              title: "Document Downloaded",
+              description: `Saved to Documents folder as ${fileName}`,
+            })
+          } catch (fsError) {
+            console.error('Filesystem error:', fsError);
+            toast({
+              title: "Download Failed",
+              description: "Could not save file to device",
+              variant: "destructive",
+            })
+          }
+        }
+      } else {
+        // Web browser - use blob URL
+        const url = URL.createObjectURL(finalBlob)
+        const link = window.document.createElement('a')
+        link.href = url
+        link.download = fileName
+        window.document.body.appendChild(link)
+        link.click()
+        window.document.body.removeChild(link)
+        URL.revokeObjectURL(url)
+
         toast({
           title: "Document Downloaded",
-          description: "Your document has been decrypted and downloaded securely.",
+          description: "Check your downloads folder",
         })
       }
     } catch (error) {
@@ -426,76 +461,6 @@ export function DocumentUpload({ disabled = false }: DocumentUploadProps) {
       toast({
         title: "Download Failed",
         description: error instanceof Error ? error.message : "Failed to download document.",
-        variant: "destructive",
-      })
-    }
-  }
-
-  const previewDocument = async (document: StoredDocument) => {
-    try {
-      const supabase = createClient()
-
-      const { data, error } = await supabase.storage
-        .from('user-documents')
-        .download(document.name)
-
-      if (error) {
-        throw new Error(`Preview failed: ${error.message}`)
-      }
-
-      let previewBlob: Blob
-      let mimeType: string
-
-      // Get document info (which includes encryption data)
-      const docInfo = getDocumentInfo(document)
-
-      // Check if document is encrypted
-      if (docInfo.encrypted && docInfo.encryptionKey && docInfo.encryptionIv) {
-        toast({
-          title: "Decrypting Document",
-          description: "Preparing secure preview...",
-        })
-
-        // Decrypt the file
-        const encryptedBuffer = await data.arrayBuffer()
-        const iv = new Uint8Array(docInfo.encryptionIv.split(',').map(Number))
-
-        const decryptedBuffer = await DocumentEncryption.decryptFile(
-          encryptedBuffer,
-          docInfo.encryptionKey,
-          iv
-        )
-
-        // Create blob with original mime type
-        mimeType = docInfo.mimeType || 'application/octet-stream'
-        previewBlob = new Blob([decryptedBuffer], { type: mimeType })
-      } else {
-        // Not encrypted, use as-is
-        previewBlob = data
-        mimeType = document.metadata?.mimetype || 'application/octet-stream'
-      }
-
-      // Create temporary URL and open in new tab
-      const url = URL.createObjectURL(previewBlob)
-      const newWindow = window.open(url, '_blank')
-
-      // Clean up the URL after a delay to allow the browser to load it
-      setTimeout(() => {
-        URL.revokeObjectURL(url)
-      }, 1000)
-
-      if (!newWindow) {
-        toast({
-          title: "Preview Blocked",
-          description: "Please allow popups to preview documents.",
-          variant: "destructive",
-        })
-      }
-    } catch (error) {
-      console.error('Preview error:', error)
-      toast({
-        title: "Preview Failed",
-        description: error instanceof Error ? error.message : "Failed to preview document.",
         variant: "destructive",
       })
     }
@@ -653,24 +618,26 @@ export function DocumentUpload({ disabled = false }: DocumentUploadProps) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => previewDocument(document)}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          downloadDocument(document)
+                        }}
                         disabled={disabled}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => downloadDocument(document)}
-                        disabled={disabled}
+                        type="button"
                       >
                         <Download className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => deleteDocument(document)}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          deleteDocument(document)
+                        }}
                         disabled={disabled}
+                        type="button"
                         className="text-red-600 hover:text-red-700 hover:bg-red-50"
                       >
                         <Trash2 className="h-4 w-4" />

@@ -1,8 +1,34 @@
+/**
+ * ACCOUNT CREATION PAGE
+ * 
+ * PERSONAL: I developed this page to handle the multi-step account creation process for my GoLet platform
+ * PURPOSE: Guide new users through profile completion after initial authentication
+ * 
+ * PERSONAL FEATURES I IMPLEMENTED:
+ * - User authentication state checking and redirection
+ * - Integration with my custom AccountCreationForm component
+ * - Proper loading states and error handling
+ * - Automatic redirection for users who already have complete profiles
+ * 
+ * REACT HOOK FIX:
+ * - PERSONAL: I fixed a React Hook violation that was causing compilation failure
+ * - ISSUE: useAuth() was called inside async function checkUser(), violating Rules of Hooks
+ * - SOLUTION: Moved useAuth() to component top level and updated useEffect dependencies
+ * - REFERENCE: React Rules of Hooks - https://reactjs.org/docs/hooks-rules.html
+ * 
+ * SOURCES:
+ * - Next.js App Router: https://nextjs.org/docs/app
+ * - Supabase Auth: https://supabase.com/docs/guides/auth
+ */
+
 "use client"
 
+// ORGANISATIONAL: Standard React and Next.js imports
 import { useEffect, useState } from "react"
-import { createClient } from "@/utils/supabase/client"
 import { useRouter } from "next/navigation"
+
+// PERSONAL: My custom utilities and components
+import { createClient } from "@/utils/supabase/client"
 import { useToast } from "@/components/ui/use-toast"
 import { AccountCreationForm } from "@/components/misc/accountCreationForm"
 import { useAuth } from "@/components/providers/AuthProvider"
@@ -12,12 +38,14 @@ export default function AccountCreationPage() {
   const { toast } = useToast()
   const [userEmail, setUserEmail] = useState<string>("")
   const [loading, setLoading] = useState(true)
+  
+  // PERSONAL: Fixed hook violation - moved useAuth to component top level
+  const { user } = useAuth()
 
   useEffect(() => {
     const checkUser = async () => {
       try {
         const supabase = createClient()
-        const { user } = useAuth()
         
         if (!user) {
           toast({
@@ -61,7 +89,7 @@ export default function AccountCreationPage() {
       }
     }
 
-    // Add timeout to prevent infinite loading
+    // PERSONAL: I added timeout to prevent infinite loading states
     const timeout = setTimeout(() => {
       setLoading(false)
       router.push('/auth/signin')
@@ -70,7 +98,7 @@ export default function AccountCreationPage() {
     checkUser()
     
     return () => clearTimeout(timeout)
-  }, [router, toast])
+  }, [router, toast, user]) // PERSONAL: Added user to dependencies after hook fix
 
   if (loading) {
     return (
@@ -89,7 +117,7 @@ export default function AccountCreationPage() {
         <AccountCreationForm
           userEmail={userEmail}
           onComplete={() => {
-            // Profile creation completed, redirect will be handled by the form
+            // PERSONAL: Profile creation completed, redirect to home
             router.push('/')
           }}
         />
@@ -97,3 +125,11 @@ export default function AccountCreationPage() {
     </div>
   )
 } 
+
+/**
+ * REFERENCES:
+ * - React Rules of Hooks: https://reactjs.org/docs/hooks-rules.html
+ * - Next.js App Router: https://nextjs.org/docs/app/building-your-application/routing
+ * - Supabase JavaScript Client: https://supabase.com/docs/reference/javascript
+ * - React useEffect Hook: https://reactjs.org/docs/hooks-effect.html
+ */

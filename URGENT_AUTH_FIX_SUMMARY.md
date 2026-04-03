@@ -1,3 +1,6 @@
+<!-- PERSONAL: Development urgent fix notes -->
+<!-- PURPOSE: Document critical authentication issues -->
+
 # 🚨 URGENT: 228 Auth Requests in 20 Minutes - Critical Issues Found
 
 ## **ROOT CAUSE IDENTIFIED**
